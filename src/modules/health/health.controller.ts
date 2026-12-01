@@ -13,6 +13,7 @@ import appConfig from '@/core/config/app.config';
 import type { ConfigType } from '@nestjs/config';
 import { SkipThrottle } from '@nestjs/throttler';
 import { BullMqHealthIndicator } from './indicators/bullmq.indicator';
+import { MeilisearchHealthIndicator } from './indicators/meilisearch.indicator';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -22,7 +23,7 @@ import {
 import {
   LiveHealthResultDto,
   ReadyHealthResultDto,
-} from '@/common/dto/health-check-result.dto';
+} from './dto/health-check-result.dto';
 
 @ApiTags('Health')
 @AllowAnonymous()
@@ -35,6 +36,7 @@ export class HealthController {
     private drizzle: DrizzleHealthIndicator,
     private redis: RedisHealthIndicator,
     private bullmq: BullMqHealthIndicator,
+    private meilisearch: MeilisearchHealthIndicator,
     private readonly endpointCache: ReadCacheService,
     @Inject(appConfig.KEY)
     private readonly config: ConfigType<typeof appConfig>,
@@ -87,6 +89,11 @@ export class HealthController {
       () => this.redis.pingCheck('redis'),
       () => this.bullmq.pingCheck('bullmq'),
     ]);
-    return { ...required, endpointCache: this.endpointCache.health() };
+    const meilisearch = await this.meilisearch.pingCheck('meilisearch');
+    return {
+      ...required,
+      endpointCache: this.endpointCache.health(),
+      meilisearch: meilisearch.meilisearch,
+    };
   }
 }

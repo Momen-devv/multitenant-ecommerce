@@ -5,6 +5,7 @@ import { HealthController } from './health.controller';
 import { RedisHealthIndicator } from './indicators/redis.indicator';
 import { DrizzleHealthIndicator } from './indicators/drizzle.indicator';
 import { BullMqHealthIndicator } from './indicators/bullmq.indicator';
+import { MeilisearchHealthIndicator } from './indicators/meilisearch.indicator';
 
 @Module({
   imports: [TerminusModule, HttpModule],
@@ -13,6 +14,7 @@ import { BullMqHealthIndicator } from './indicators/bullmq.indicator';
     RedisHealthIndicator,
     DrizzleHealthIndicator,
     BullMqHealthIndicator,
+    MeilisearchHealthIndicator,
   ],
 })
 export class HealthModule {}

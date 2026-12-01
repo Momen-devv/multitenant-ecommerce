@@ -42,6 +42,13 @@ export class ReadyHealthResultDto {
   })
   endpointCache!: Record<string, unknown>;
 
+  @ApiProperty({
+    description:
+      'Optional search engine health; does not affect required readiness.',
+    example: { status: 'up' },
+  })
+  meilisearch!: IndicatorStatusDto;
+
   @ApiProperty({ enum: ['ok', 'error', 'shutting_down'], example: 'ok' })
   status!: string;
 
