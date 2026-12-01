@@ -11,6 +11,7 @@ import { PlanProvisioningQueueModule } from './plan-provisioning/plan-provisioni
 import { StripeWebhookQueueModule } from './stripe-webhook/stripe-webhook-queue.module';
 import { ConnectWebhookQueueModule } from './connect-webhook/connect-webhook-queue.module';
 import { NotificationsQueueModule } from './notifications/notifications-queue.module';
+import { SearchQueueModule } from './search/search-queue.module';
 
 @Global()
 @Module({
@@ -41,6 +42,7 @@ import { NotificationsQueueModule } from './notifications/notifications-queue.mo
     StripeWebhookQueueModule,
     ConnectWebhookQueueModule,
     NotificationsQueueModule,
+    SearchQueueModule,
   ],
   exports: [
     EmailQueueModule,
@@ -51,6 +53,7 @@ import { NotificationsQueueModule } from './notifications/notifications-queue.mo
     StripeWebhookQueueModule,
     ConnectWebhookQueueModule,
     NotificationsQueueModule,
+    SearchQueueModule,
   ],
 })
 export class QueueModule {}

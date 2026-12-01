@@ -7,6 +7,7 @@ export enum QueueNames {
   PLAN_PROVISIONING = 'plan-provisioning',
   STRIPE_WEBHOOK = 'stripe-webhook',
   CONNECT_WEBHOOK = 'connect-webhook',
+  SEARCH = 'search',
 }
 
 export const JobNames = {
@@ -46,6 +47,10 @@ export const JobNames = {
     PROCESS_EVENT: 'process-event',
     RECOVER_EVENTS: 'recover-events',
   },
+  SEARCH: {
+    INDEX_PRODUCT: 'index-product',
+    DELETE_PRODUCT: 'delete-product',
+  },
 } as const;
 
 export type EmailJobName = (typeof JobNames.EMAIL)[keyof typeof JobNames.EMAIL];
@@ -60,3 +65,5 @@ export type StripeWebhookJobName =
   (typeof JobNames.STRIPE_WEBHOOK)[keyof typeof JobNames.STRIPE_WEBHOOK];
 export type ConnectWebhookJobName =
   (typeof JobNames.CONNECT_WEBHOOK)[keyof typeof JobNames.CONNECT_WEBHOOK];
+export type SearchJobName =
+  (typeof JobNames.SEARCH)[keyof typeof JobNames.SEARCH];
