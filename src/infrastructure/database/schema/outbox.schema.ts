@@ -17,6 +17,7 @@ export const outboxEventTypeEnum = pgEnum('outbox_event_type', [
   OutboxEventType.PLAN_PROVISIONING_REQUESTED,
   OutboxEventType.ORDER_EMAIL_INTENT,
   OutboxEventType.ORDER_REFUND_REQUESTED,
+  OutboxEventType.PRODUCT_SEARCH_SYNC,
 ]);
 
 export const outboxEvents = pgTable(

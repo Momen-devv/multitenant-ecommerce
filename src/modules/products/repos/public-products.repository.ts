@@ -20,13 +20,27 @@ import {
   productCategories,
 } from '@/infrastructure/database/schema/categories.schema';
 import * as schema from '@/infrastructure/database/schema/schema';
-import { and, asc, eq, exists, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { publicProductQuery } from '../queries/public-product.query';
 import { findCategorySummariesByProduct } from '@/modules/categories/repos/category-membership.reader';
 import type { PublicProductAggregate } from '../cache/public-products.cache';
 import type { PublicProductResponseDto } from '../dto/response/product-response.dto';
+
+const cardRelations = {
+  images: {
+    columns: { id: true, publicUrl: true, altText: true } as const,
+    orderBy: [asc(productImages.position), asc(productImages.id)],
+    limit: 1,
+  },
+  variants: {
+    columns: { price: true, compareAtPrice: true } as const,
+    where: eq(productVariants.status, ProductVariantStatus.ACTIVE),
+    orderBy: [asc(productVariants.price), asc(productVariants.id)],
+    limit: 1,
+  },
+};
 
 @Injectable()
 export class PublicProductsRepository {
@@ -114,19 +128,7 @@ export class PublicProductsRepository {
         const rows = await tx.query.products.findMany({
           columns: { ...query.columns, id: true },
           extras: query.extras,
-          with: {
-            images: {
-              columns: { id: true, publicUrl: true, altText: true },
-              orderBy: [asc(productImages.position), asc(productImages.id)],
-              limit: 1,
-            },
-            variants: {
-              columns: { price: true, compareAtPrice: true },
-              where: eq(productVariants.status, ProductVariantStatus.ACTIVE),
-              orderBy: [asc(productVariants.price), asc(productVariants.id)],
-              limit: 1,
-            },
-          },
+          with: cardRelations,
           where: and(
             eq(products.storeId, activeStore.id),
             eq(products.status, ProductStatus.PUBLISHED),
@@ -158,6 +160,84 @@ export class PublicProductsRepository {
               this.toPublicCategorySummary,
             ),
           };
+        });
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
+  }
+
+  async findPublishedSearchCards(
+    ids: string[],
+    scope?: { id: string; slug: string },
+  ) {
+    if (!ids.length) return [];
+    return this.db.transaction(
+      async (tx) => {
+        const activeStores = tx
+          .select({ id: store.id })
+          .from(store)
+          .where(
+            and(
+              eq(store.id, products.storeId),
+              eq(store.status, StoreStatus.ACTIVE),
+              scope ? eq(store.slug, scope.slug) : undefined,
+            ),
+          );
+        const rows = await tx.query.products.findMany({
+          columns: {
+            id: true,
+            name: true,
+            slug: true,
+            description: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+          with: {
+            ...cardRelations,
+            store: {
+              columns: { slug: true, name: true, defaultCurrency: true },
+            },
+          },
+          where: and(
+            inArray(products.id, ids),
+            eq(products.status, ProductStatus.PUBLISHED),
+            scope ? eq(products.storeId, scope.id) : undefined,
+            exists(activeStores),
+          ),
+        });
+        const categoryMap = await findCategorySummariesByProduct(
+          tx,
+          scope?.id,
+          rows.map(({ id }) => id),
+          'published',
+        );
+        const cards = new Map(
+          rows.flatMap(
+            ({ store, images: [image], variants: [variant], ...product }) => {
+              if (!store || !variant) return [];
+              return [
+                [
+                  product.id,
+                  {
+                    ...product,
+                    price: variant.price,
+                    compareAtPrice: variant.compareAtPrice,
+                    currency: store.defaultCurrency,
+                    storeSlug: store.slug,
+                    storeName: store.name,
+                    image: image ?? null,
+                    categories: (categoryMap.get(product.id) ?? []).map(
+                      this.toPublicCategorySummary,
+                    ),
+                  },
+                ] as const,
+              ];
+            },
+          ),
+        );
+        return ids.flatMap((id) => {
+          const card = cards.get(id);
+          return card ? [card] : [];
         });
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },

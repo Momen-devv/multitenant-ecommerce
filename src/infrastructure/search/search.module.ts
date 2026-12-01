@@ -4,6 +4,7 @@ import { Meilisearch } from 'meilisearch';
 import { searchConfig } from '@/core/config';
 import { SEARCH_CLIENT } from './search.constants';
 import { SearchService } from './search.service';
+import { ProductSearchIndex } from './product-search.index';
 
 @Global()
 @Module({
@@ -15,11 +16,13 @@ import { SearchService } from './search.service';
         return new Meilisearch({
           host: config.host,
           apiKey: config.apiKey,
+          timeout: 5_000,
         });
       },
     },
     SearchService,
+    ProductSearchIndex,
   ],
-  exports: [SearchService, SEARCH_CLIENT],
+  exports: [SearchService, ProductSearchIndex],
 })
 export class SearchModule {}

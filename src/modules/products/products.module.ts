@@ -11,6 +11,7 @@ import { ProductOptionsController } from './controllers/product-options.controll
 import { ProductVariantsController } from './controllers/product-variants.controller';
 import { ProductsController } from './controllers/products.controller';
 import { PublicProductsController } from './controllers/public-products.controller';
+import { PublicProductSearchController } from './controllers/public-product-search.controller';
 import {
   ProductImagesRepository,
   ProductOptionsRepository,
@@ -23,6 +24,7 @@ import { ProductOptionsService } from './services/product-options.service';
 import { ProductVariantsService } from './services/product-variants.service';
 import { ProductsService } from './services/products.service';
 import { PublicProductsService } from './services/public-products.service';
+import { PublicProductSearchService } from './services/public-product-search.service';
 import { ActiveStoreGuard } from '@/common/guards/active-store.guard';
 import { StorageModule } from '@/infrastructure/storage/storage.module';
 import { ResourceCleanupQueueModule } from '@/infrastructure/queue/resource-cleanup/resource-cleanup-queue.module';
@@ -34,6 +36,7 @@ import { ImageProcessingService } from '@/common/services/Image-processing.servi
     ProductVariantsController,
     ProductOptionsController,
     ProductImagesController,
+    PublicProductSearchController,
     PublicProductsController,
   ],
   imports: [
@@ -56,6 +59,7 @@ import { ImageProcessingService } from '@/common/services/Image-processing.servi
     ProductImagesService,
     ProductImagesRepository,
     PublicProductsService,
+    PublicProductSearchService,
     PublicProductsRepository,
     ActiveStoreGuard,
     ImageProcessingService,

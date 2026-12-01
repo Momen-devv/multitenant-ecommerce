@@ -48,8 +48,8 @@ export const JobNames = {
     RECOVER_EVENTS: 'recover-events',
   },
   SEARCH: {
-    INDEX_PRODUCT: 'index-product',
-    DELETE_PRODUCT: 'delete-product',
+    SYNC_PRODUCT: 'sync-product',
+    REBUILD_PRODUCTS: 'rebuild-products',
   },
 } as const;
 

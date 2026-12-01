@@ -9,15 +9,13 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 export async function findCategorySummariesByProduct(
   db: NodePgDatabase<typeof schema>,
-  storeId: string,
+  storeId: string | undefined,
   productIds: string[],
   visibility: 'all' | 'non-archived' | 'published',
 ) {
   if (productIds.length === 0) return new Map<string, never[]>();
-  const conditions = [
-    eq(productCategories.storeId, storeId),
-    inArray(productCategories.productId, productIds),
-  ];
+  const conditions = [inArray(productCategories.productId, productIds)];
+  if (storeId) conditions.push(eq(productCategories.storeId, storeId));
   if (visibility === 'non-archived') {
     conditions.push(ne(categories.status, CategoryStatus.ARCHIVED));
   } else if (visibility === 'published') {
