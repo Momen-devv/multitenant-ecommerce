@@ -11,6 +11,7 @@ import {
   stripeConfig,
   typesafeConfig,
   notificationConfig,
+  searchConfig,
   validate,
 } from '@/core/config';
 
@@ -31,6 +32,7 @@ import {
         stripeConfig,
         typesafeConfig,
         notificationConfig,
+        searchConfig,
       ],
     }),
   ],

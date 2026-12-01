@@ -7,6 +7,7 @@ import { SmsModule } from './sms/sms.module';
 import { QueueModule } from './queue/queue.module';
 import { StorageModule } from './storage/storage.module';
 import { PaymentInfrastructureModule } from './payments/payments.module';
+import { SearchModule } from './search/search.module';
 
 @Module({
   imports: [
@@ -18,7 +19,9 @@ import { PaymentInfrastructureModule } from './payments/payments.module';
     QueueModule,
     StorageModule,
     PaymentInfrastructureModule,
+    SearchModule,
   ],
+
   controllers: [],
   providers: [],
   exports: [PaymentInfrastructureModule],

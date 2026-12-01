@@ -83,6 +83,9 @@ const envSchema = z.object({
   ),
   STRIPE_TIMEOUT_MS: z.string(),
   STRIPE_MAX_NETWORK_RETRIES: z.string(),
+
+  MEILI_PORT: z.coerce.number().default(7700),
+  MEILI_MASTER_KEY: z.string().min(1, 'MEILI_MASTER_KEY is required'),
 });
 
 export function validate(config: Record<string, unknown>) {
