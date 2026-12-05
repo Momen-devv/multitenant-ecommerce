@@ -87,6 +87,7 @@ export class UpdateStoreCheckoutSettingsDto {
 
   @ApiProperty({
     description: 'Optional shipping-policy text. Blank text is stored as null.',
+    type: String,
     nullable: true,
     maxLength: MAX_SHIPPING_POLICY_LENGTH,
     example: 'Delivery takes 2–5 business days.',
@@ -124,7 +125,7 @@ export class StoreCheckoutSettingsResponseDto {
   @ApiProperty({ type: [String], example: ['EG'] })
   deliveryCountries!: string[];
 
-  @ApiProperty({ nullable: true, example: null })
+  @ApiProperty({ type: String, nullable: true, example: null })
   shippingPolicy!: string | null;
 
   @ApiProperty({ example: true })
@@ -151,7 +152,7 @@ export class StoreCheckoutOptionsResponseDto {
   @ApiProperty({ type: [String], example: ['EG'] })
   deliveryCountries!: string[];
 
-  @ApiProperty({ nullable: true, example: null })
+  @ApiProperty({ type: String, nullable: true, example: null })
   shippingPolicy!: string | null;
 
   @ApiProperty({
@@ -163,4 +164,18 @@ export class StoreCheckoutOptionsResponseDto {
 
   @ApiProperty({ example: true })
   checkoutAvailable!: boolean;
+}
+
+export class StorefrontResponseDto {
+  @ApiProperty({ example: 'Smart' })
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: null })
+  logo!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: null })
+  description!: string | null;
+
+  @ApiProperty({ type: StoreCheckoutOptionsResponseDto })
+  checkout!: StoreCheckoutOptionsResponseDto;
 }

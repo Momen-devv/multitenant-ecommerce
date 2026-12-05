@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  HttpStatus,
   NotFoundException,
   type CanActivate,
   type ExecutionContext,
@@ -11,6 +12,7 @@ import { and, eq } from 'drizzle-orm';
 import type { CurrentUser } from '@/modules/auth/types/auth.types';
 import { OrganizationRole } from '@/common/enums';
 import { DATABASE } from '@/common/constants/injection-tokens.constants';
+import { CodedHttpError } from '@/common/errors';
 import * as schema from '@/infrastructure/database/schema/schema';
 import { member, store } from '@/infrastructure/database/schema/schema';
 import type { ActiveStoreContext } from './active-store.guard';
@@ -18,12 +20,15 @@ import type { ActiveStoreContext } from './active-store.guard';
 export type StoreMembershipContext = {
   organizationId: string;
   storeId: string;
+  storeName: string;
   currency: string;
   status: string;
+  membershipRole: string;
 };
 
 export type StoreMembershipRequest = {
   session?: CurrentUser;
+  headers?: { 'x-expected-store-id'?: string | string[] };
   activeStore?: ActiveStoreContext;
   storeMembership?: StoreMembershipContext;
 };
@@ -47,6 +52,7 @@ export class StoreMembershipGuard implements CanActivate {
       .select({
         organizationId: store.organizationId,
         storeId: store.id,
+        storeName: store.name,
         currency: store.defaultCurrency,
         status: store.status,
         membershipRole: member.role,
@@ -68,18 +74,22 @@ export class StoreMembershipGuard implements CanActivate {
       );
     }
 
+    const expectedStoreId = request.headers?.['x-expected-store-id'];
+    if (expectedStoreId !== undefined && expectedStoreId !== result.storeId) {
+      throw new CodedHttpError(
+        HttpStatus.CONFLICT,
+        'ACTIVE_STORE_CHANGED',
+        'The active Store changed. Open the Store again before continuing.',
+      );
+    }
+
     request.activeStore = {
       organizationId: result.organizationId,
       storeId: result.storeId,
       currency: result.currency,
       membershipRole: result.membershipRole as OrganizationRole,
     };
-    request.storeMembership = {
-      organizationId: result.organizationId,
-      storeId: result.storeId,
-      currency: result.currency,
-      status: result.status,
-    };
+    request.storeMembership = result;
     return true;
   }
 }

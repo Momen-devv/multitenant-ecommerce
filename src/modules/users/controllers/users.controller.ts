@@ -156,6 +156,7 @@ export class UsersController {
       session.user.imageKey ?? null,
       session.user.id,
       headers,
+      session.user.image,
     );
   }
 }

@@ -15,10 +15,41 @@ import { OrganizationRole } from '@/common/enums';
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
+export class StoreAccessResponseDto {
+  @ApiProperty()
+  organizationId!: string;
+
+  @ApiProperty()
+  storeId!: string;
+
+  @ApiProperty()
+  storeName!: string;
+
+  @ApiProperty()
+  currency!: string;
+
+  @ApiProperty()
+  status!: string;
+
+  @ApiProperty({ description: 'Store staff role from the membership.' })
+  membershipRole!: string;
+}
+
+export class MyStoreResponseDto extends StoreAccessResponseDto {
+  @ApiProperty()
+  slug!: string;
+}
+
+export class MyStoresResponseDto {
+  @ApiProperty({ type: [MyStoreResponseDto] })
+  items!: MyStoreResponseDto[];
+}
+
 export class SetActiveStoreOrganizationDto {
   @ApiPropertyOptional({
     description:
       'Organization ID to activate; null clears the active organization.',
+    type: String,
     nullable: true,
   })
   @IsOptional()

@@ -16,7 +16,13 @@ import { StoresService } from '../services/stores.service';
 import { CloseStoreDto, CreateStoreDto, UpdateStoreDto } from '../dto';
 import { ResponseMessage } from '@/common/decorators/response-message.decorator';
 import { seconds, Throttle } from '@nestjs/throttler';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { ApiSuccessResponse, ApiErrorResponse } from '@/common/decorators';
 import type { CurrentUser } from '@/modules/auth/types/auth.types';
 import {
@@ -89,6 +95,20 @@ export class StoreOwnerController {
   }
 
   @ApiOperation({ summary: 'Upload store logo' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        logo: {
+          type: 'string',
+          format: 'binary',
+          description: `Image file (max size: ${MAX_STORE_LOGO_SIZE} bytes)`,
+        },
+      },
+      required: ['logo'],
+    },
+  })
   @ApiSuccessResponse({ description: 'Store logo uploaded successfully' })
   @ApiErrorResponse(
     HttpStatus.NOT_FOUND,

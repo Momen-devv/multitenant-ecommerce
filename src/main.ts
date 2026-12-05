@@ -53,6 +53,7 @@ export async function bootstrap() {
       'X-CSRF-Token',
       'Idempotency-Key',
       'X-Correlation-Id',
+      'X-Expected-Store-Id',
     ],
   });
 

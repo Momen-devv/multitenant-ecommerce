@@ -28,6 +28,8 @@ import { findCategorySummariesByProduct } from '@/modules/categories/repos/categ
 import type { PublicProductAggregate } from '../cache/public-products.cache';
 import type { PublicProductResponseDto } from '../dto/response/product-response.dto';
 
+type PublicProductDetail = Omit<PublicProductResponseDto, 'storeId'>;
+
 const cardRelations = {
   images: {
     columns: { id: true, publicUrl: true, altText: true } as const,
@@ -283,7 +285,7 @@ export class PublicProductsRepository {
     slug: string,
     expectedStoreId: string | undefined,
     includeAvailability: true,
-  ): Promise<PublicProductResponseDto | undefined>;
+  ): Promise<PublicProductDetail | undefined>;
   private readPublishedBySlug(
     storeSlug: string,
     slug: string,
@@ -295,7 +297,7 @@ export class PublicProductsRepository {
     slug: string,
     expectedStoreId: string | undefined,
     includeAvailability: boolean,
-  ): Promise<PublicProductResponseDto | PublicProductAggregate | undefined> {
+  ): Promise<PublicProductDetail | PublicProductAggregate | undefined> {
     return this.db.transaction(
       async (tx) => {
         const activeStore = await tx.query.store.findFirst({

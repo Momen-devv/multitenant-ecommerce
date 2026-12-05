@@ -134,10 +134,10 @@ export class PublicProductImageResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   publicUrl!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   altText!: string | null;
 }
 
@@ -178,7 +178,11 @@ export class PublicProductVariantResponseDto {
   @ApiProperty({ description: 'Minor currency units' })
   price!: number;
 
-  @ApiProperty({ description: 'Minor currency units', nullable: true })
+  @ApiProperty({
+    type: Number,
+    description: 'Minor currency units',
+    nullable: true,
+  })
   compareAtPrice!: number | null;
 
   @ApiProperty({ nullable: true })
@@ -198,13 +202,16 @@ export class PublicProductResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
+  @ApiProperty({ format: 'uuid' })
+  storeId!: string;
+
   @ApiProperty()
   name!: string;
 
   @ApiProperty()
   slug!: string;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 
   @ApiProperty({ example: 'usd' })

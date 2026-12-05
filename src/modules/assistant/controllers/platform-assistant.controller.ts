@@ -39,6 +39,11 @@ export class PlatformAssistantController {
     @Session() session: CurrentUser,
     @Headers() headers: Record<string, string>,
   ) {
-    return this.assistantService.executeCommand(dto, headers, session.user.id);
+    return this.assistantService.executeCommand(
+      dto,
+      headers,
+      session.user.id,
+      session.session.id,
+    );
   }
 }

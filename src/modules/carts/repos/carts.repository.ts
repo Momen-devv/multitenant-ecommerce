@@ -33,6 +33,7 @@ import {
   checkoutQuotes,
 } from '@/infrastructure/database/schema/orders.schema';
 import * as schema from '@/infrastructure/database/schema/schema';
+import { deleteCart } from '@/infrastructure/database/delete-cart';
 import type {
   CartDetailResponseDto,
   CartItemResponseDto,
@@ -229,7 +230,7 @@ export class CartsRepository implements ICartsRepository {
           ),
         );
       if (Number(remaining) === 1) {
-        await tx.delete(carts).where(eq(carts.id, current.id));
+        await deleteCart(tx, current.id);
         return this.syntheticCart(activeStore);
       }
       await this.advanceCart(tx, current.id, now);
@@ -255,7 +256,7 @@ export class CartsRepository implements ICartsRepository {
       }
       if (current.version !== version) this.throwStaleVersion(current.version);
       await this.assertCartUnlocked(tx, current.id);
-      await tx.delete(carts).where(eq(carts.id, current.id));
+      await deleteCart(tx, current.id);
       return this.syntheticCart(activeStore);
     });
   }
@@ -321,7 +322,7 @@ export class CartsRepository implements ICartsRepository {
           .for('update');
         if (activeAttempt) return false;
 
-        const result = await tx.delete(carts).where(eq(carts.id, cart.id));
+        const result = await deleteCart(tx, cart.id);
         return (result.rowCount ?? 0) === 1;
       });
       if (deleted) cartsDeleted += 1;
@@ -420,6 +421,7 @@ export class CartsRepository implements ICartsRepository {
     return {
       id: cart.id,
       storeId,
+      storeName: activeStore.name,
       version: cart.version,
       currency: 'usd',
       items,
@@ -433,8 +435,8 @@ export class CartsRepository implements ICartsRepository {
     const [result] = await tx
       .select({
         id: store.id,
+        name: store.name,
         status: store.status,
-        defaultCurrency: store.defaultCurrency,
       })
       .from(store)
       .where(eq(store.id, storeId));
@@ -553,11 +555,12 @@ export class CartsRepository implements ICartsRepository {
 
   private syntheticCart(activeStore: {
     id: string;
-    defaultCurrency: string;
+    name: string;
   }): CartDetailResponseDto {
     return {
       id: null,
       storeId: activeStore.id,
+      storeName: activeStore.name,
       version: 0,
       currency: 'usd',
       items: [],

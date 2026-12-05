@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Session,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
@@ -20,6 +21,7 @@ import {
   type StoreMembershipContext,
 } from '@/common/guards/store-membership.guard';
 import { OrganizationRole } from '@/common/enums';
+import type { CurrentUser } from '@/modules/auth/types/auth.types';
 import { AssistantCommandDto } from '../dto';
 import { StoreAssistantService } from '../services/store-assistant.service';
 
@@ -44,7 +46,13 @@ export class StoreAssistantController {
     @Body() dto: AssistantCommandDto,
     @Headers() headers: Record<string, string>,
     @StoreMembership() context: StoreMembershipContext,
+    @Session() session: CurrentUser,
   ) {
-    return this.storeAssistantService.executeCommand(dto, context, headers);
+    return this.storeAssistantService.executeCommand(
+      dto,
+      context,
+      headers,
+      session.session.id,
+    );
   }
 }

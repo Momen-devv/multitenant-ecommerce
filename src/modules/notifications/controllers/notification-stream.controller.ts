@@ -7,6 +7,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { Observable } from 'rxjs';
+import { SkipResponseTransform } from '@/common/decorators';
 import type { CurrentUser } from '@/modules/auth/types/auth.types';
 import { NotificationStreamService } from '../services/notification-stream.service';
 
@@ -16,6 +17,7 @@ import { NotificationStreamService } from '../services/notification-stream.servi
 export class NotificationStreamController {
   constructor(private readonly stream: NotificationStreamService) {}
   @Sse('stream')
+  @SkipResponseTransform()
   @ApiProduces('text/event-stream')
   @ApiOperation({
     summary: 'Stream generic inbox changes',

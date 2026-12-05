@@ -13,6 +13,10 @@ import {
   MinLength,
 } from 'class-validator';
 import { AuthRole } from '@/common/enums';
+import {
+  MAX_BAN_DURATION_SECONDS,
+  MIN_BAN_DURATION_SECONDS,
+} from '@/common/constants/ban-duration.constants';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -149,13 +153,14 @@ export class BanPlatformUserDto {
 
   @ApiPropertyOptional({
     description: 'Ban duration in seconds; omit for a permanent ban',
-    minimum: 60,
+    minimum: MIN_BAN_DURATION_SECONDS,
+    maximum: MAX_BAN_DURATION_SECONDS,
   })
   @Type(() => Number)
   @IsOptional()
   @IsInt()
-  @Min(60)
-  @Max(31_536_000)
+  @Min(MIN_BAN_DURATION_SECONDS)
+  @Max(MAX_BAN_DURATION_SECONDS)
   expiresIn?: number;
 }
 

@@ -4,7 +4,7 @@ import { writeOperationalNotificationIntent } from '@/modules/notifications/doma
 import { notificationTransaction } from '@/infrastructure/outbox/notification-intent.writer';
 import { sha256Hex } from '@/common/utils';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { CodedHttpError } from '@/common/errors';
 import { DATABASE } from '@/common/constants/injection-tokens.constants';
@@ -58,6 +58,9 @@ import { stripeConfig } from '@/core/config';
 import type { ConfigType } from '@nestjs/config';
 import { generateUUIDv7 } from '@/common/utils';
 import type { PaymentEnvironment } from '@/infrastructure/payments/payment-environment';
+import { compileApiQuery } from '@/common/api-query';
+import { checkoutAttemptQuery } from '../queries/checkout-attempt.query';
+import { deleteCart } from '@/infrastructure/database/delete-cart';
 
 type Database = NodePgDatabase<typeof schema>;
 const QUOTE_MS = 5 * 60 * 1000;
@@ -65,7 +68,14 @@ const MAX_TOTAL = 99_999_999;
 const MIN_TOTAL = 50;
 const PROVIDER_LEASE_MS = 5 * 60 * 1000;
 const PROVIDER_MAX_ATTEMPTS = 10;
+const PROVIDER_CHECKOUT_LIFETIME_MS = 8 * 60 * 60 * 1000;
 const PROVIDER_IDEMPOTENCY_SAFETY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
+function shopperReturnUrl(destination: string, attemptId: string) {
+  const url = new URL(destination);
+  url.searchParams.set('attemptId', attemptId);
+  return url.href;
+}
 
 @Injectable()
 export class CheckoutRepository {
@@ -338,7 +348,7 @@ export class CheckoutRepository {
         .update(checkoutQuotes)
         .set({ consumedAt: new Date() })
         .where(eq(checkoutQuotes.id, quote.id));
-      await tx.delete(carts).where(eq(carts.id, cart.id));
+      await deleteCart(tx, cart.id);
       await tx.insert(commerceCommands).values({
         actorUserId: userId,
         operation: 'start-checkout',
@@ -486,9 +496,11 @@ export class CheckoutRepository {
           'This Cart already has an active checkout.',
         );
       }
+      const newAttemptId = generateUUIDv7();
       const [attempt] = await tx
         .insert(checkoutAttempts)
         .values({
+          id: newAttemptId,
           userId,
           storeId,
           cartId: cart.id,
@@ -514,8 +526,14 @@ export class CheckoutRepository {
               productDescription: item.variantTitle,
             })),
             shippingFee: snapshot.shippingFee,
-            successUrl: this.stripe.checkoutSuccessUrl,
-            cancelUrl: this.stripe.checkoutCancelUrl,
+            successUrl: shopperReturnUrl(
+              this.stripe.checkoutSuccessUrl,
+              newAttemptId,
+            ),
+            cancelUrl: shopperReturnUrl(
+              this.stripe.checkoutCancelUrl,
+              newAttemptId,
+            ),
           },
         })
         .returning({ id: checkoutAttempts.id });
@@ -543,28 +561,28 @@ export class CheckoutRepository {
   }
 
   async listAttempts(userId: string, query: CheckoutQueryDto) {
-    const limit = query.limit ?? 20;
-    const where = [eq(checkoutAttempts.userId, userId)];
-    if (query['filter[storeId][eq]'])
-      where.push(eq(checkoutAttempts.storeId, query['filter[storeId][eq]']));
-    if (query['filter[status][eq]'])
-      where.push(
-        eq(checkoutAttempts.status, query['filter[status][eq]'] as never),
-      );
+    const storeId = query['filter[storeId][eq]'];
+    const status = query['filter[status][eq]'];
+    const compiled = compileApiQuery(checkoutAttemptQuery, {
+      limit: query.limit,
+      cursor: query.cursor,
+      filter: {
+        ...(storeId && { storeId: { eq: storeId } }),
+        ...(status && { status: { eq: status } }),
+      },
+    });
     const rows = await this.db
-      .select()
+      .select({ id: checkoutAttempts.id, ...compiled.extras })
       .from(checkoutAttempts)
-      .where(and(...where))
-      .orderBy(desc(checkoutAttempts.createdAt), desc(checkoutAttempts.id))
-      .limit(limit + 1);
-    const items = await Promise.all(
-      rows
-        .slice(0, limit)
-        .map((x) => this.attemptResponse(this.db, userId, x.id)),
-    );
+      .where(and(eq(checkoutAttempts.userId, userId), compiled.where))
+      .orderBy(...compiled.orderBy)
+      .limit(compiled.limit + 1);
+    const { items, pageInfo } = compiled.createPage(rows);
     return {
-      items,
-      pageInfo: { nextCursor: null, hasNextPage: rows.length > limit },
+      items: await Promise.all(
+        items.map(({ id }) => this.attemptResponse(this.db, userId, id)),
+      ),
+      pageInfo,
     };
   }
   async attemptDetail(userId: string, attemptId: string) {
@@ -964,10 +982,13 @@ export class CheckoutRepository {
       return;
     }
     const savedExpiry = attempt.providerRequest?.expiresAt;
+    // Stripe requires 30 minutes of remaining time when it creates the
+    // Session. Allow for the provider retry schedule without changing the
+    // request payload after the first dispatch.
     const expiresAt =
       typeof savedExpiry === 'string' && !Number.isNaN(Date.parse(savedExpiry))
         ? new Date(savedExpiry)
-        : new Date(Date.now() + 30 * 60 * 1000 + 5_000);
+        : new Date(Date.now() + PROVIDER_CHECKOUT_LIFETIME_MS);
     const [dispatched] = await this.db
       .update(checkoutAttempts)
       .set({
@@ -1281,8 +1302,7 @@ export class CheckoutRepository {
           updatedAt: new Date(),
         })
         .where(eq(checkoutAttempts.id, attempt.id));
-      if (attempt.cartId)
-        await tx.delete(carts).where(eq(carts.id, attempt.cartId));
+      if (attempt.cartId) await deleteCart(tx, attempt.cartId);
     });
   }
 
@@ -1652,21 +1672,23 @@ export class CheckoutRepository {
     userId: string,
     attemptId: string,
   ): Promise<object> {
-    const [attempt] = await tx
-      .select()
+    const [result] = await tx
+      .select({ attempt: checkoutAttempts, storeName: store.name })
       .from(checkoutAttempts)
+      .innerJoin(store, eq(store.id, checkoutAttempts.storeId))
       .where(
         and(
           eq(checkoutAttempts.id, attemptId),
           eq(checkoutAttempts.userId, userId),
         ),
       );
-    if (!attempt)
+    if (!result)
       throw new CodedHttpError(
         HttpStatus.NOT_FOUND,
         'RESOURCE_NOT_FOUND',
         'Resource not found.',
       );
+    const { attempt, storeName } = result;
     const [order] = await tx
       .select()
       .from(orders)
@@ -1674,6 +1696,8 @@ export class CheckoutRepository {
     return {
       attemptId: attempt.id,
       storeId: attempt.storeId,
+      storeName,
+      createdAt: attempt.createdAt,
       paymentMethod: attempt.paymentMethod,
       status: attempt.status,
       currency: attempt.snapshot.currency,

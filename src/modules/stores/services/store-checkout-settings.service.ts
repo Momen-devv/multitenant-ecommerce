@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { CodedHttpError } from '@/common/errors';
 import type { ActiveStoreContext } from '@/common/guards/active-store.guard';
 import { USD_CURRENCY } from '@/common/commerce/currency';
+import { StoreStatus } from '@/common/enums';
 import {
   CHECKOUT_ELIGIBILITY_READER,
   type ICheckoutEligibilityReader,
@@ -9,8 +10,10 @@ import {
 import {
   type StoreCheckoutOptionsResponseDto,
   type StoreCheckoutSettingsResponseDto,
+  type StorefrontResponseDto,
   type UpdateStoreCheckoutSettingsDto,
 } from '../dto';
+import { STORE_REPOSITORY, type IStoreRepository } from '../interfaces/repos';
 import {
   StoreCheckoutSettingsRepository,
   type CheckoutSettingsWrite,
@@ -33,7 +36,21 @@ export class StoreCheckoutSettingsService {
     private readonly settings: StoreCheckoutSettingsRepository,
     @Inject(CHECKOUT_ELIGIBILITY_READER)
     private readonly eligibility: ICheckoutEligibilityReader,
+    @Inject(STORE_REPOSITORY)
+    private readonly stores: IStoreRepository,
   ) {}
+
+  async getStorefront(slug: string): Promise<StorefrontResponseDto> {
+    const store = await this.stores.findBySlug(slug);
+    if (store?.status !== StoreStatus.ACTIVE) throw this.storeNotFound();
+
+    return {
+      name: store.name,
+      logo: store.logo,
+      description: store.description,
+      checkout: await this.getCheckoutOptions(store.id),
+    };
+  }
 
   async getSettings(
     storeContext: ActiveStoreContext,
@@ -80,13 +97,7 @@ export class StoreCheckoutSettingsService {
       this.settings.findSettings(storeId),
       this.eligibility.getForStore(storeId),
     ]);
-    if (!eligibility.storeExists) {
-      throw new CodedHttpError(
-        HttpStatus.NOT_FOUND,
-        'RESOURCE_NOT_FOUND',
-        'Store not found.',
-      );
-    }
+    if (!eligibility.storeExists) throw this.storeNotFound();
 
     const configured = this.toSettingsResponse(
       settings,
@@ -112,6 +123,14 @@ export class StoreCheckoutSettingsService {
       paymentMethods,
       checkoutAvailable: paymentMethods.length > 0,
     };
+  }
+
+  private storeNotFound() {
+    return new CodedHttpError(
+      HttpStatus.NOT_FOUND,
+      'RESOURCE_NOT_FOUND',
+      'Store not found.',
+    );
   }
 
   private toWrite(dto: UpdateStoreCheckoutSettingsDto): CheckoutSettingsWrite {

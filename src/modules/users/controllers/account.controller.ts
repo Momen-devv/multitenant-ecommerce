@@ -60,9 +60,13 @@ export class AccountController {
       headers,
     );
 
-    res.clearCookie('mte.session_token', {
+    const secure = isProductionEnvironment();
+    const sessionCookie = secure
+      ? '__Secure-mte.session_token'
+      : 'mte.session_token';
+    res.clearCookie(sessionCookie, {
       httpOnly: true,
-      secure: isProductionEnvironment(),
+      secure,
       sameSite: 'lax',
       path: '/',
     });

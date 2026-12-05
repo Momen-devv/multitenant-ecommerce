@@ -47,6 +47,9 @@ export class CartDetailResponseDto {
   @ApiProperty({ format: 'uuid' })
   storeId!: string;
 
+  @ApiProperty({ example: 'Linen Studio' })
+  storeName!: string;
+
   @ApiProperty({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
   version!: number;
 

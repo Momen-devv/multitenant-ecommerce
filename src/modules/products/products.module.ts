@@ -10,6 +10,8 @@ import { ProductImagesController } from './controllers/product-images.controller
 import { ProductOptionsController } from './controllers/product-options.controller';
 import { ProductVariantsController } from './controllers/product-variants.controller';
 import { ProductsController } from './controllers/products.controller';
+import { MarketplaceController } from './controllers/marketplace.controller';
+import { MarketplaceRepository } from './repos/marketplace.repository';
 import { PublicProductsController } from './controllers/public-products.controller';
 import { PublicProductSearchController } from './controllers/public-product-search.controller';
 import {
@@ -36,6 +38,7 @@ import { ImageProcessingService } from '@/common/services/Image-processing.servi
     ProductVariantsController,
     ProductOptionsController,
     ProductImagesController,
+    MarketplaceController,
     PublicProductSearchController,
     PublicProductsController,
   ],
@@ -58,6 +61,7 @@ import { ImageProcessingService } from '@/common/services/Image-processing.servi
     ProductOptionsRepository,
     ProductImagesService,
     ProductImagesRepository,
+    MarketplaceRepository,
     PublicProductsService,
     PublicProductSearchService,
     PublicProductsRepository,

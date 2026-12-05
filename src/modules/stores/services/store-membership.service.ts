@@ -1,9 +1,25 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 import { AuthService } from '@thallesp/nestjs-better-auth';
 import { fromNodeHeaders } from 'better-auth/node';
 import { isAPIError } from 'better-auth/api';
+import { and, eq } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { DATABASE } from '@/common/constants/injection-tokens.constants';
 import type { Auth } from '@/modules/auth/config/auth';
+import type { CurrentUser } from '@/modules/auth/types/auth.types';
 import type { StoreMembershipContext } from '@/common/guards/store-membership.guard';
+import * as schema from '@/infrastructure/database/schema/schema';
+import {
+  member,
+  organization,
+  store,
+} from '@/infrastructure/database/schema/schema';
 import type {
   InviteStoreMemberDto,
   ListStoreMembersDto,
@@ -15,19 +31,67 @@ type NodeHeaders = Record<string, string>;
 
 @Injectable()
 export class StoreMembershipService {
-  constructor(private readonly authService: AuthService<Auth>) {}
+  constructor(
+    private readonly authService: AuthService<Auth>,
+    @Inject(DATABASE) private readonly db: NodePgDatabase<typeof schema>,
+  ) {}
 
   getAccess(context: StoreMembershipContext) {
     return context;
   }
 
+  listMyStores(userId: string) {
+    return this.db
+      .selectDistinct({
+        organizationId: store.organizationId,
+        storeId: store.id,
+        storeName: store.name,
+        currency: store.defaultCurrency,
+        status: store.status,
+        membershipRole: member.role,
+        slug: store.slug,
+      })
+      .from(member)
+      .innerJoin(store, eq(store.organizationId, member.organizationId))
+      .where(eq(member.userId, userId))
+      .orderBy(store.name, store.id);
+  }
+
   async setActiveOrganization(
     dto: SetActiveStoreOrganizationDto,
     headers: NodeHeaders,
+    session: CurrentUser,
   ) {
+    let organizationId = dto.organizationId;
+    if (organizationId !== null) {
+      if (!organizationId && dto.organizationSlug) {
+        const target = await this.db.query.organization.findFirst({
+          columns: { id: true },
+          where: eq(organization.slug, dto.organizationSlug),
+        });
+        if (!target) throw new BadRequestException('Organization not found.');
+        organizationId = target.id;
+      }
+      organizationId ||= session.session.activeOrganizationId ?? undefined;
+
+      if (organizationId) {
+        // Better Auth clears the current selection when its membership check rejects a switch.
+        const membership = await this.db.query.member.findFirst({
+          columns: { id: true },
+          where: and(
+            eq(member.userId, session.user.id),
+            eq(member.organizationId, organizationId),
+          ),
+        });
+        if (!membership) {
+          throw new ForbiddenException('You are not a member of this Store.');
+        }
+      }
+    }
+
     return this.callAuth(() =>
       this.authService.api.setActiveOrganization({
-        body: { ...dto },
+        body: { organizationId },
         headers: fromNodeHeaders(headers),
         returnHeaders: true,
       }),

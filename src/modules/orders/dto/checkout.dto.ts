@@ -53,7 +53,11 @@ export class CheckoutQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
-  @ApiPropertyOptional() @IsOptional() @IsString() cursor?: string;
+  @ApiPropertyOptional({ maxLength: 2048 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  cursor?: string;
   @ApiPropertyOptional({ name: 'filter[storeId][eq]', format: 'uuid' })
   @IsOptional()
   @IsUUID()
@@ -93,10 +97,10 @@ export class CheckoutAddressDto {
   @ApiProperty() recipientName!: string;
   @ApiProperty() recipientPhone!: string;
   @ApiProperty() addressLine1!: string;
-  @ApiPropertyOptional({ nullable: true }) addressLine2!: string | null;
+  @ApiProperty({ type: String, nullable: true }) addressLine2!: string | null;
   @ApiProperty() city!: string;
-  @ApiPropertyOptional({ nullable: true }) region!: string | null;
-  @ApiPropertyOptional({ nullable: true }) postalCode!: string | null;
+  @ApiProperty({ type: String, nullable: true }) region!: string | null;
+  @ApiProperty({ type: String, nullable: true }) postalCode!: string | null;
   @ApiProperty() countryCode!: string;
 }
 export class CheckoutItemDto {
@@ -122,7 +126,7 @@ export class QuoteResponseDto {
   accountContact!: CheckoutContactDto;
   @ApiProperty({ type: () => CheckoutAddressDto })
   shippingAddress!: CheckoutAddressDto;
-  @ApiPropertyOptional({ nullable: true }) shippingPolicy!: string | null;
+  @ApiProperty({ type: String, nullable: true }) shippingPolicy!: string | null;
 }
 export class AttemptResponseDto {
   @ApiProperty({ format: 'uuid' }) attemptId!: string;
@@ -131,12 +135,13 @@ export class AttemptResponseDto {
   @ApiProperty() status!: string;
   @ApiProperty() currency!: string;
   @ApiProperty() total!: number;
-  @ApiPropertyOptional({ nullable: true, format: 'date-time' })
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   expiresAt!: Date | null;
-  @ApiPropertyOptional({ nullable: true }) paymentUrl!: string | null;
-  @ApiPropertyOptional({ nullable: true, format: 'uuid' }) orderId!:
-    | string
-    | null;
+  @ApiProperty({ type: String, nullable: true }) paymentUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  orderId!: string | null;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: Date;
   @ApiProperty() paymentReviewRequired!: boolean;
   @ApiProperty({ type: [String] }) allowedActions!: string[];
 }
@@ -159,7 +164,7 @@ export class OrderResponseDto {
   accountContact!: CheckoutContactDto;
   @ApiProperty({ type: () => CheckoutAddressDto })
   shippingAddress!: CheckoutAddressDto;
-  @ApiPropertyOptional({ nullable: true }) shippingPolicy!: string | null;
+  @ApiProperty({ type: String, nullable: true }) shippingPolicy!: string | null;
   @ApiProperty({ type: () => [CheckoutItemDto] }) items!: CheckoutItemDto[];
   @ApiProperty({ format: 'date-time' }) createdAt!: Date;
   @ApiProperty({ format: 'date-time' }) updatedAt!: Date;
@@ -266,9 +271,16 @@ export class StartCheckoutResponseDto extends AttemptResponseDto {
   @ApiProperty({ type: () => OrderResponseDto, nullable: true })
   order!: OrderResponseDto | null;
 }
-export class CursorPageDto {
-  @ApiProperty({ type: [Object] }) items!: object[];
-  @ApiProperty() pageInfo!: { nextCursor: string | null; hasNextPage: boolean };
+export class CheckoutAttemptPageInfoDto {
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty() hasNextPage!: boolean;
+}
+
+export class CheckoutAttemptPageDto {
+  @ApiProperty({ type: () => [AttemptResponseDto] })
+  items!: AttemptResponseDto[];
+  @ApiProperty({ type: () => CheckoutAttemptPageInfoDto })
+  pageInfo!: CheckoutAttemptPageInfoDto;
 }
 
 export class OrderCursorPageDto {

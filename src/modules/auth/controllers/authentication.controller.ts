@@ -1,17 +1,76 @@
-import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import {
+  ApiOperation,
+  ApiProperty,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import { seconds, Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { SkipResponseTransform } from '@/common/decorators';
+import { ApiSuccessResponse } from '@/common/decorators/api-success-response.decorator';
+import { betterAuthConfig, smsConfig } from '@/core/config';
 import { SocialSignInDto, SignUpDto, SignInDto, AuthErrorDto } from '../dto';
 import { AuthenticationService } from '../services/authentication.service';
 import { sendAuthResponse } from '../http/send-auth-response';
 
+class AuthCapabilitiesDto {
+  @ApiProperty()
+  google!: boolean;
+
+  @ApiProperty()
+  github!: boolean;
+
+  @ApiProperty()
+  sms!: boolean;
+}
+
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthenticationController {
-  constructor(private readonly authenticationService: AuthenticationService) {}
+  constructor(
+    private readonly authenticationService: AuthenticationService,
+    @Inject(betterAuthConfig.KEY)
+    private readonly authConfig: ConfigType<typeof betterAuthConfig>,
+    @Inject(smsConfig.KEY)
+    private readonly sms: ConfigType<typeof smsConfig>,
+  ) {}
+
+  @Get('capabilities')
+  @AllowAnonymous()
+  @ApiOperation({
+    summary: 'Get configured social sign-in and SMS capabilities',
+  })
+  @ApiSuccessResponse({
+    description: 'Authentication capabilities retrieved successfully',
+    model: AuthCapabilitiesDto,
+  })
+  getCapabilities(): AuthCapabilitiesDto {
+    return {
+      google: Boolean(
+        this.authConfig.googleClientId && this.authConfig.googleClientSecret,
+      ),
+      github: Boolean(
+        this.authConfig.githubClientId && this.authConfig.githubClientSecret,
+      ),
+      sms: Boolean(
+        this.sms.twilioAccountSid &&
+        this.sms.twilioAuthToken &&
+        this.sms.twilioFrom,
+      ),
+    };
+  }
 
   @Post('sign-in-social')
   @SkipResponseTransform()

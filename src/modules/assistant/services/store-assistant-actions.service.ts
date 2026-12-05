@@ -10,7 +10,6 @@ import {
   UpdateStoreMemberRoleDto,
 } from '@/modules/stores/dto';
 import { StoreMembershipService } from '@/modules/stores/services/store-membership.service';
-import { extractEmail } from '@/common/utils';
 import type { AssistantHeaders } from '../types';
 
 type ExecutableStoreAssistantAction = Exclude<
@@ -28,17 +27,17 @@ export class StoreAssistantActionsService {
 
   async executeAction(
     action: ExecutableStoreAssistantAction,
-    command: string,
+    email: string | undefined,
     context: StoreMembershipContext,
     headers: AssistantHeaders,
   ) {
     try {
       switch (action) {
         case StoreAssistantAction.INVITE_STORE_MANAGER: {
-          const email = extractEmail(command);
           if (!email) {
             return {
               action,
+              status: 'failed' as const,
               message:
                 'You should provide an email to invite the store member.',
             };
@@ -53,15 +52,16 @@ export class StoreAssistantActionsService {
 
           return {
             action,
+            status: 'completed' as const,
             message: `Invitation sent to ${email} successfully.`,
           };
         }
 
         case StoreAssistantAction.INVITE_STORE_SUPPORT: {
-          const email = extractEmail(command);
           if (!email) {
             return {
               action,
+              status: 'failed' as const,
               message:
                 'You should provide an email to invite the store member.',
             };
@@ -76,15 +76,16 @@ export class StoreAssistantActionsService {
 
           return {
             action,
+            status: 'completed' as const,
             message: `Invitation sent to ${email} successfully.`,
           };
         }
 
         case StoreAssistantAction.CANCEL_STORE_INVITATION: {
-          const email = extractEmail(command);
           if (!email) {
             return {
               action,
+              status: 'failed' as const,
               message:
                 'You should provide the invitee email to cancel the invitation.',
             };
@@ -98,6 +99,7 @@ export class StoreAssistantActionsService {
           if (!invitationId) {
             return {
               action,
+              status: 'failed' as const,
               message: 'No invitation was found for the provided email.',
             };
           }
@@ -110,15 +112,16 @@ export class StoreAssistantActionsService {
 
           return {
             action,
+            status: 'completed' as const,
             message: 'Store invitation cancelled successfully.',
           };
         }
 
         case StoreAssistantAction.MAKE_MEMBER_OWNER: {
-          const email = extractEmail(command);
           if (!email) {
             return {
               action,
+              status: 'failed' as const,
               message: 'You should provide the member email to update it.',
             };
           }
@@ -130,6 +133,7 @@ export class StoreAssistantActionsService {
           if (!memberId) {
             return {
               action,
+              status: 'failed' as const,
               message: 'No store member was found with the provided email.',
             };
           }
@@ -146,15 +150,16 @@ export class StoreAssistantActionsService {
 
           return {
             action,
+            status: 'completed' as const,
             message: 'Store member role updated successfully.',
           };
         }
 
         case StoreAssistantAction.MAKE_MEMBER_MANAGER: {
-          const email = extractEmail(command);
           if (!email) {
             return {
               action,
+              status: 'failed' as const,
               message: 'You should provide the member email to update it.',
             };
           }
@@ -166,6 +171,7 @@ export class StoreAssistantActionsService {
           if (!memberId) {
             return {
               action,
+              status: 'failed' as const,
               message: 'No store member was found with the provided email.',
             };
           }
@@ -182,15 +188,16 @@ export class StoreAssistantActionsService {
 
           return {
             action,
+            status: 'completed' as const,
             message: 'Store member role updated successfully.',
           };
         }
 
         case StoreAssistantAction.MAKE_MEMBER_SUPPORT: {
-          const email = extractEmail(command);
           if (!email) {
             return {
               action,
+              status: 'failed' as const,
               message: 'You should provide the member email to update it.',
             };
           }
@@ -202,6 +209,7 @@ export class StoreAssistantActionsService {
           if (!memberId) {
             return {
               action,
+              status: 'failed' as const,
               message: 'No store member was found with the provided email.',
             };
           }
@@ -218,15 +226,16 @@ export class StoreAssistantActionsService {
 
           return {
             action,
+            status: 'completed' as const,
             message: 'Store member role updated successfully.',
           };
         }
 
         case StoreAssistantAction.REMOVE_STORE_MEMBER: {
-          const email = extractEmail(command);
           if (!email) {
             return {
               action,
+              status: 'failed' as const,
               message: 'You should provide the member email to remove it.',
             };
           }
@@ -239,13 +248,18 @@ export class StoreAssistantActionsService {
 
           return {
             action,
+            status: 'completed' as const,
             message: 'Store member removed successfully.',
           };
         }
 
         case StoreAssistantAction.LEAVE_STORE:
           await this.storeMembershipService.leave(context, headers);
-          return { action, message: 'You left the store successfully.' };
+          return {
+            action,
+            status: 'completed' as const,
+            message: 'You left the store successfully.',
+          };
 
         default:
           return this.assertUnreachable(action);
@@ -253,6 +267,7 @@ export class StoreAssistantActionsService {
     } catch (error) {
       return {
         action,
+        status: 'failed' as const,
         message: this.getActionErrorMessage(error),
       };
     }

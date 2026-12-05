@@ -18,6 +18,7 @@ import {
   productDetailPolicy,
   productListPolicy,
 } from '../cache/public-products.cache';
+import type { PublicProductResponseDto } from '../dto/response/product-response.dto';
 import type { PublicProductListReader } from '../interfaces/public-product-list-reader.interface';
 import { PublicProductsRepository } from '../repos/public-products.repository';
 
@@ -105,7 +106,10 @@ export class PublicProductsService implements PublicProductListReader {
     );
   }
 
-  async getPublishedProduct(storeSlug: string, slug: string) {
+  async getPublishedProduct(
+    storeSlug: string,
+    slug: string,
+  ): Promise<PublicProductResponseDto> {
     const missing = () => new NotFoundException('Published Product not found');
     const activeStore = await this.cache.load('product-detail', () =>
       this.storefrontContext.findActive(storeSlug),
@@ -120,7 +124,7 @@ export class PublicProductsService implements PublicProductListReader {
         activeStore.id,
       );
       if (!product) throw missing();
-      return product;
+      return { ...product, storeId: activeStore.id };
     };
     // The disabled policy keeps the original single-snapshot aggregate with
     // availability. Both paths pin the live Store identity before lookup.
@@ -169,6 +173,7 @@ export class PublicProductsService implements PublicProductListReader {
     }
     return {
       ...product,
+      storeId: activeStore.id,
       variants: product.variants.map((variant) => ({
         ...variant,
         available: availability.get(variant.id)!,

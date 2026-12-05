@@ -6,6 +6,7 @@ export { ReactivateStoreDto } from './reactivate-store.dto';
 export {
   StoreCheckoutOptionsResponseDto,
   StoreCheckoutSettingsResponseDto,
+  StorefrontResponseDto,
   UpdateStoreCheckoutSettingsDto,
 } from './store-checkout-settings.dto';
 export type {
@@ -16,6 +17,8 @@ export type {
 export {
   InviteStoreMemberDto,
   ListStoreMembersDto,
+  MyStoresResponseDto,
   UpdateStoreMemberRoleDto,
   SetActiveStoreOrganizationDto,
+  StoreAccessResponseDto,
 } from './store-membership.dto';

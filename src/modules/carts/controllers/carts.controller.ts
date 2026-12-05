@@ -94,6 +94,7 @@ export class CartsController {
     example: {
       id: null,
       storeId: '01994c30-1000-7000-8000-000000000011',
+      storeName: 'Linen Studio',
       version: 0,
       currency: 'usd',
       items: [],

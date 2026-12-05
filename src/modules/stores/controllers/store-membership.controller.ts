@@ -27,6 +27,7 @@ import {
 import {
   InviteStoreMemberDto,
   ListStoreMembersDto,
+  StoreAccessResponseDto,
   UpdateStoreMemberRoleDto,
 } from '../dto';
 import { StoreMembershipService } from '../services/store-membership.service';
@@ -45,7 +46,10 @@ export class StoreMembershipController {
     OrganizationRole.SUPPORT,
   ])
   @ApiOperation({ summary: 'Get the current user store membership' })
-  @ApiSuccessResponse({ description: 'Store access retrieved successfully' })
+  @ApiSuccessResponse({
+    description: 'Store access retrieved successfully',
+    model: StoreAccessResponseDto,
+  })
   @ResponseMessage('Store access retrieved successfully')
   getAccess(@StoreMembership() context: StoreMembershipContext) {
     return this.membershipService.getAccess(context);

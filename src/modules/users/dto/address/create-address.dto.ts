@@ -38,7 +38,12 @@ export class CreateAddressDto {
   @Length(1, 200)
   addressLine1!: string;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 200, example: 'Flat 8' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 200,
+    example: 'Flat 8',
+  })
   @Transform(trimStringOrNull)
   @IsOptional()
   @IsString()
@@ -51,14 +56,24 @@ export class CreateAddressDto {
   @Length(1, 100)
   city!: string;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 100, example: 'Cairo' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 100,
+    example: 'Cairo',
+  })
   @Transform(trimStringOrNull)
   @IsOptional()
   @IsString()
   @Length(1, 100)
   region?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 32, example: '11511' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 32,
+    example: '11511',
+  })
   @Transform(trimStringOrNull)
   @IsOptional()
   @IsString()

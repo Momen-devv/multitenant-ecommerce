@@ -90,11 +90,7 @@ export class OrdersRepository {
         'Order not found.',
       );
     }
-    const items = await this.db
-      .select()
-      .from(orderItems)
-      .where(eq(orderItems.orderId, order.id));
-    return this.detail(order, items, 'shopper');
+    return this.detail(this.db, order, 'shopper');
   }
 
   async listForStore(storeId: string, query: OrderQueryDto) {
@@ -118,13 +114,9 @@ export class OrdersRepository {
       .from(orders)
       .where(and(eq(orders.id, orderId), eq(orders.storeId, storeId)));
     if (!order) throw this.notFound();
-    const items = await this.db
-      .select()
-      .from(orderItems)
-      .where(eq(orderItems.orderId, order.id));
     return this.detail(
+      this.db,
       order,
-      items,
       membershipRole === OrganizationRole.OWNER ||
         membershipRole === OrganizationRole.MANAGER
         ? 'store_staff'
@@ -331,13 +323,9 @@ export class OrdersRepository {
           'REFUND_NOT_RETRYABLE',
           'Only a genuinely failed online refund can be retried.',
         );
-      const [previous] = await tx
-        .select()
-        .from(refundOperations)
-        .where(eq(refundOperations.orderId, order.id))
-        .orderBy(sql`${refundOperations.generation} DESC`)
-        .limit(1)
-        .for('update');
+      const [previous] = await this.latestRefundOperation(tx, order.id).for(
+        'update',
+      );
       if (!previous || previous.status !== 'failed')
         throw new CodedHttpError(
           HttpStatus.CONFLICT,
@@ -379,7 +367,7 @@ export class OrdersRepository {
         requestHash,
         orderId: order.id,
       });
-      return this.detailInTransaction(tx, next, 'store_staff');
+      return this.detail(tx, next, 'store_staff');
     });
   }
 
@@ -1064,43 +1052,6 @@ export class OrdersRepository {
     };
   }
 
-  private async detail(
-    order: typeof orders.$inferSelect,
-    items: (typeof orderItems.$inferSelect)[],
-    actor: OrderViewer,
-  ) {
-    const timeline = await this.db
-      .select()
-      .from(orderEvents)
-      .where(eq(orderEvents.orderId, order.id))
-      .orderBy(asc(orderEvents.version));
-    return {
-      ...this.summary(order),
-      version: order.version,
-      subtotal: order.subtotal,
-      shippingFee: order.shippingFee,
-      refundedAmount: order.refundedAmount,
-      paymentReviewRequired: order.paymentReviewRequired,
-      allowedActions: this.allowedActions(order, actor),
-      accountContact: {
-        email: order.accountEmail,
-        phoneNumber: order.accountPhone,
-      },
-      shippingAddress: order.shippingAddress,
-      shippingPolicy: order.shippingPolicy,
-      carrier: order.carrier,
-      trackingNumber: order.trackingNumber,
-      cancellationReason: order.cancellationReason,
-      preparedAt: order.preparedAt,
-      shippedAt: order.shippedAt,
-      deliveredAt: order.deliveredAt,
-      cancelledAt: order.cancelledAt,
-      returnedAt: order.returnedAt,
-      items,
-      timeline,
-    };
-  }
-
   private async transition(input: {
     actorUserId: string;
     authority: 'shopper' | 'store_staff';
@@ -1333,7 +1284,7 @@ export class OrdersRepository {
         requestHash,
         orderId: saved.id,
       });
-      return this.detailInTransaction(tx, saved, input.authority);
+      return this.detail(tx, saved, input.authority);
     });
   }
 
@@ -1408,7 +1359,7 @@ export class OrdersRepository {
     }
   }
 
-  private async detailInTransaction(
+  private async detail(
     tx: Database,
     order: typeof orders.$inferSelect,
     actor: OrderViewer,
@@ -1429,7 +1380,7 @@ export class OrdersRepository {
       shippingFee: order.shippingFee,
       refundedAmount: order.refundedAmount,
       paymentReviewRequired: order.paymentReviewRequired,
-      allowedActions: this.allowedActions(order, actor),
+      allowedActions: await this.allowedActions(tx, order, actor),
       accountContact: {
         email: order.accountEmail,
         phoneNumber: order.accountPhone,
@@ -1491,10 +1442,20 @@ export class OrdersRepository {
       (input.userScoped && replay.userId !== input.actorUserId)
     )
       throw this.notFound();
-    return this.detailInTransaction(tx, replay, input.authority);
+    return this.detail(tx, replay, input.authority);
   }
 
-  private allowedActions(
+  private latestRefundOperation(db: Database, orderId: string) {
+    return db
+      .select()
+      .from(refundOperations)
+      .where(eq(refundOperations.orderId, orderId))
+      .orderBy(sql`${refundOperations.generation} DESC`)
+      .limit(1);
+  }
+
+  private async allowedActions(
+    db: Database,
     order: typeof orders.$inferSelect,
     actor: OrderViewer,
   ) {
@@ -1507,6 +1468,13 @@ export class OrdersRepository {
         : [];
     }
     if (actor === 'store_support') return [];
+    if (
+      order.paymentMethod === 'online' &&
+      order.paymentStatus === 'refund_failed'
+    ) {
+      const [latest] = await this.latestRefundOperation(db, order.id);
+      return latest?.status === 'failed' ? ['refund/retry'] : [];
+    }
     if (order.paymentMethod === 'online' && order.paymentStatus !== 'paid')
       return [];
     if (order.status === 'placed') return ['prepare', 'cancel'];

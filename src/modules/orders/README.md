@@ -14,6 +14,8 @@ Quote validation and checkout start recheck purchase details. Changed Cart state
 
 Cash-on-delivery start places an Order transactionally. Online start persists an attempt and reserves inventory before coordinating a Stripe session. The browser redirect alone does not establish a paid Order; verified provider state and reconciliation complete placement.
 
+Set the Stripe shopper return URLs to the frontend checkout activity page. Checkout adds the Attempt ID to both URLs so the frontend can read the current attempt after Stripe returns the shopper. New hosted payment requests freeze an eight-hour expiration at first dispatch to leave time for provider retries.
+
 Attempt routes use `/api/v1/users/me/checkouts`, with detail and cancel under `/:attemptId`. Shopper Order history uses `/api/v1/users/me/orders`, with detail and cancel under `/:orderId`. See [checkout controller](controllers/checkout.controller.ts), [shopper controller](controllers/user-orders.controller.ts), and [DTOs](dto/checkout.dto.ts).
 
 ## Staff order operations

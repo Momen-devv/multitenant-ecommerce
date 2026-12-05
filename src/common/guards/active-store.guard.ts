@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -24,6 +25,7 @@ export type ActiveStoreContext = {
 export type ActiveStoreRequest = {
   session?: CurrentUser;
   activeStore?: ActiveStoreContext;
+  headers?: { 'x-expected-store-id'?: string | string[] };
 };
 
 @Injectable()
@@ -47,6 +49,13 @@ export class ActiveStoreGuard implements CanActivate {
     if (!store) {
       throw new NotFoundException(
         'Store not found for the active organization.',
+      );
+    }
+
+    const expectedStoreId = request.headers?.['x-expected-store-id'];
+    if (expectedStoreId !== undefined && expectedStoreId !== store.id) {
+      throw new ConflictException(
+        'The active Store changed. Open the Store again before continuing.',
       );
     }
 

@@ -1,23 +1,20 @@
-import {
-  ConflictException,
-  HttpException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, HttpException, Injectable } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { PlatformAssistantAction } from '@/common/enums';
 import {
   ASSISTANT_REPOSITORY,
   type IAssistantRepository,
 } from '../interfaces/repos';
-import { extractEmail, parseBanDurationInSeconds } from '@/common/utils';
 import { AuthRole } from '@/common/enums';
 import { PlatformUsersService } from '@/modules/users/services/platform-users.service';
 import { PlatformStoresService } from '@/modules/stores/services/platform-stores.service';
 import type { AssistantHeaders } from '../types';
+import type { AssistantFields } from '../commands/assistant-command-fields';
+import {
+  STORE_REPOSITORY,
+  type IStoreRepository,
+} from '@/modules/stores/interfaces/repos';
 
-const UUIDV7_PATTERN =
-  /\b[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i;
 type ExecutablePlatformAssistantAction = Exclude<
   PlatformAssistantAction,
   PlatformAssistantAction.SOME_OTHER_ACTION
@@ -30,60 +27,18 @@ export class PlatformAssistantActionsService {
     private readonly assistantRepository: IAssistantRepository,
     private readonly platformUsersService: PlatformUsersService,
     private readonly platformStoresService: PlatformStoresService,
+    @Inject(STORE_REPOSITORY) private readonly stores: IStoreRepository,
   ) {}
 
   async executeAction(
     action: ExecutablePlatformAssistantAction,
-    command: string,
+    fields: AssistantFields,
     headers: AssistantHeaders,
     actorId: string,
   ) {
     switch (action) {
-      case PlatformAssistantAction.REVOKE_USER_SESSION: {
-        const email = extractEmail(command);
-        if (!email) return this.missingEmailResponse(action);
-
-        const userId = await this.assistantRepository.findUserIdByEmail(email);
-        if (!userId) return this.userNotFoundResponse(action, email);
-
-        const sessionId = this.extractSessionId(command);
-        if (!sessionId) {
-          return {
-            action,
-            email,
-            message:
-              'You should provide the session ID to revoke this session.',
-          };
-        }
-        try {
-          await this.platformUsersService.revokeUserSession(
-            userId,
-            sessionId,
-            this.assistantActionReason,
-            actorId,
-            headers,
-          );
-        } catch (error) {
-          if (!(error instanceof NotFoundException)) throw error;
-
-          return {
-            action,
-            email,
-            sessionId,
-            message: 'No session was found with the provided session ID.',
-          };
-        }
-
-        return {
-          action,
-          email,
-          sessionId,
-          message: `Session ${sessionId} for ${email} was revoked successfully.`,
-        };
-      }
-
       case PlatformAssistantAction.REVOKE_USER_SESSIONS: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
@@ -99,12 +54,13 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `All sessions for ${email} were revoked successfully.`,
         };
       }
 
       case PlatformAssistantAction.LIST_USER_SESSIONS: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
@@ -118,13 +74,14 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `Sessions for ${email} retrieved successfully.`,
           sessions: result.sessions,
         };
       }
 
       case PlatformAssistantAction.DEACTIVATE_USER: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
@@ -143,6 +100,7 @@ export class PlatformAssistantActionsService {
           return {
             action,
             email,
+            status: 'failed' as const,
             message: error.message,
           };
         }
@@ -150,12 +108,13 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `User ${email} was deactivated successfully.`,
         };
       }
 
       case PlatformAssistantAction.ACTIVATE_USER: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
@@ -174,6 +133,7 @@ export class PlatformAssistantActionsService {
           return {
             action,
             email,
+            status: 'failed' as const,
             message: error.message,
           };
         }
@@ -181,12 +141,13 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `User ${email} was activated successfully.`,
         };
       }
 
       case PlatformAssistantAction.BAN_USER: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
@@ -202,23 +163,24 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `User ${email} was banned successfully.`,
         };
       }
       case PlatformAssistantAction.BAN_USER_WITH_TIME: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
         if (!userId) return this.userNotFoundResponse(action, email);
 
-        const banExpiresIn = parseBanDurationInSeconds(command);
+        const banExpiresIn = fields.duration;
         if (banExpiresIn === undefined) {
           return {
             action,
             email,
-            message:
-              'Please provide a duration, for example: "ban test@example.com for 7 days".',
+            status: 'failed' as const,
+            message: 'Choose a ban duration before confirming the action.',
           };
         }
 
@@ -235,11 +197,12 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `User ${email} was banned for a limited time successfully.`,
         };
       }
       case PlatformAssistantAction.UNBAN_USER: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
@@ -255,11 +218,12 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `User ${email} was unbanned successfully.`,
         };
       }
       case PlatformAssistantAction.MAKE_USER_SUPER_ADMIN: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
@@ -278,12 +242,13 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `User ${email} was made a platform super admin successfully.`,
         };
       }
 
       case PlatformAssistantAction.MAKE_USER_NORMAL_USER: {
-        const email = extractEmail(command);
+        const { email } = fields;
         if (!email) return this.missingEmailResponse(action);
 
         const userId = await this.assistantRepository.findUserIdByEmail(email);
@@ -302,49 +267,59 @@ export class PlatformAssistantActionsService {
         return {
           action,
           email,
+          status: 'completed' as const,
           message: `User ${email} was made a normal user successfully.`,
         };
       }
 
-      case PlatformAssistantAction.SUSPEND_STORE: {
-        const storeId = this.extractStoreId(command);
-        if (!storeId) return this.missingStoreIdResponse(action);
-
-        try {
-          await this.platformStoresService.suspendStore(
-            storeId,
-            actorId,
-            this.assistantActionReason,
-          );
-        } catch (error) {
-          return this.storeActionErrorResponse(action, storeId, error);
-        }
-
-        return {
-          action,
-          storeId,
-          message: `Store ${storeId} was suspended successfully.`,
-        };
-      }
-
+      case PlatformAssistantAction.SUSPEND_STORE:
       case PlatformAssistantAction.REACTIVATE_STORE: {
-        const storeId = this.extractStoreId(command);
-        if (!storeId) return this.missingStoreIdResponse(action);
+        const storeSlug = fields['store slug'];
+        if (!storeSlug) {
+          return {
+            action,
+            status: 'failed' as const,
+            message:
+              'Provide the Store slug, for example "Suspend Store north-market".',
+          };
+        }
+        const store = await this.stores.findBySlug(storeSlug);
+        if (!store) {
+          return {
+            action,
+            storeSlug,
+            status: 'failed' as const,
+            message: 'No Store was found with the slug ' + storeSlug + '.',
+          };
+        }
 
+        const suspending = action === PlatformAssistantAction.SUSPEND_STORE;
         try {
-          await this.platformStoresService.reactivateStore(
-            storeId,
-            actorId,
-            this.assistantActionReason,
-          );
+          if (suspending) {
+            await this.platformStoresService.suspendStore(
+              store.id,
+              actorId,
+              this.assistantActionReason,
+            );
+          } else {
+            await this.platformStoresService.reactivateStore(
+              store.id,
+              actorId,
+              this.assistantActionReason,
+            );
+          }
         } catch (error) {
-          return this.storeActionErrorResponse(action, storeId, error);
+          return this.storeActionErrorResponse(action, storeSlug, error);
         }
 
         return {
           action,
-          storeId,
-          message: `Store ${storeId} was reactivated successfully.`,
+          storeSlug,
+          status: 'completed' as const,
+          message:
+            'Store ' +
+            storeSlug +
+            (suspending ? ' was suspended.' : ' was reactivated.'),
         };
       }
       default:
@@ -352,17 +327,10 @@ export class PlatformAssistantActionsService {
     }
   }
 
-  private extractSessionId(command: string): string | undefined {
-    return command.match(UUIDV7_PATTERN)?.[0];
-  }
-
-  private extractStoreId(command: string): string | undefined {
-    return command.match(UUIDV7_PATTERN)?.[0];
-  }
-
   private missingEmailResponse(action: PlatformAssistantAction) {
     return {
       action,
+      status: 'failed' as const,
       message: 'You should provide valid email in command to do this action.',
     };
   }
@@ -371,25 +339,20 @@ export class PlatformAssistantActionsService {
     return {
       action,
       email,
+      status: 'failed' as const,
       message: 'No user was found with the provided email.',
-    };
-  }
-
-  private missingStoreIdResponse(action: PlatformAssistantAction) {
-    return {
-      action,
-      message: 'You should provide a store UUIDv7 ID to do this action.',
     };
   }
 
   private storeActionErrorResponse(
     action: PlatformAssistantAction,
-    storeId: string,
+    storeSlug: string,
     error: unknown,
   ) {
     return {
       action,
-      storeId,
+      storeSlug,
+      status: 'failed' as const,
       message:
         error instanceof HttpException
           ? error.message

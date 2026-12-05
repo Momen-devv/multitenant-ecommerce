@@ -11,13 +11,13 @@ export class AddressResponseDto {
   recipientPhone!: string;
   @ApiProperty()
   addressLine1!: string;
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   addressLine2!: string | null;
   @ApiProperty()
   city!: string;
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   region!: string | null;
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   postalCode!: string | null;
   @ApiProperty({ example: 'EG' })
   countryCode!: string;

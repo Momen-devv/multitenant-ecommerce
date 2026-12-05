@@ -28,10 +28,9 @@ import {
   ResponseMessage,
 } from '@/common/decorators';
 import {
-  AttemptResponseDto,
+  CheckoutAttemptPageDto,
   CheckoutQueryDto,
   CreateCheckoutQuoteDto,
-  CursorPageDto,
   QuoteResponseDto,
   StartCheckoutDto,
   StartCheckoutResponseDto,
@@ -127,7 +126,7 @@ export class CheckoutController {
   })
   @ApiSuccessResponse({
     description: 'Checkout attempts retrieved',
-    model: CursorPageDto,
+    model: CheckoutAttemptPageDto,
   })
   @ResponseMessage('Checkout attempts retrieved')
   attempts(@Session() session: CurrentUser, @Query() query: CheckoutQueryDto) {
@@ -142,7 +141,7 @@ export class CheckoutController {
   @ApiParam({ name: 'attemptId', format: 'uuid' })
   @ApiSuccessResponse({
     description: 'Checkout attempt retrieved',
-    model: AttemptResponseDto,
+    model: StartCheckoutResponseDto,
   })
   @ApiErrorResponse(HttpStatus.NOT_FOUND, 'RESOURCE_NOT_FOUND')
   @ResponseMessage('Checkout attempt retrieved')
@@ -170,12 +169,12 @@ export class CheckoutController {
   @ApiSuccessResponse({
     status: HttpStatus.ACCEPTED,
     description: 'Checkout cancellation is being reconciled',
-    model: AttemptResponseDto,
+    model: StartCheckoutResponseDto,
   })
   @ApiSuccessResponse({
     status: HttpStatus.OK,
     description: 'Checkout was already safely cancelled or expired',
-    model: AttemptResponseDto,
+    model: StartCheckoutResponseDto,
   })
   @ApiErrorResponse(
     HttpStatus.CONFLICT,

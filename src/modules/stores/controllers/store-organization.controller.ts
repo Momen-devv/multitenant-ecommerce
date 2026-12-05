@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Get,
+  Header,
   Headers,
   HttpCode,
   HttpStatus,
@@ -8,9 +10,11 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Session } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { ApiSuccessResponse, ResponseMessage } from '@/common/decorators';
-import { SetActiveStoreOrganizationDto } from '../dto';
+import type { CurrentUser } from '@/modules/auth/types/auth.types';
+import { MyStoresResponseDto, SetActiveStoreOrganizationDto } from '../dto';
 import { StoreMembershipService } from '../services/store-membership.service';
 
 @ApiTags('Store Membership')
@@ -18,6 +22,19 @@ import { StoreMembershipService } from '../services/store-membership.service';
 @Controller('stores/organization')
 export class StoreOrganizationController {
   constructor(private readonly membershipService: StoreMembershipService) {}
+
+  @Get('mine')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'List stores the signed-in user belongs to' })
+  @ApiSuccessResponse({
+    description: 'Store memberships retrieved successfully',
+    model: MyStoresResponseDto,
+  })
+  @ResponseMessage('Store memberships retrieved successfully')
+  async listMyStores(@Session() session: CurrentUser) {
+    const items = await this.membershipService.listMyStores(session.user.id);
+    return { items };
+  }
 
   @Post('set-active')
   @HttpCode(HttpStatus.OK)
@@ -31,11 +48,13 @@ export class StoreOrganizationController {
   async setActiveOrganization(
     @Body() dto: SetActiveStoreOrganizationDto,
     @Headers() headers: Record<string, string>,
+    @Session() session: CurrentUser,
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.membershipService.setActiveOrganization(
       dto,
       headers,
+      session,
     );
     const cookies = result.headers.getSetCookie();
     if (cookies.length) response.append('Set-Cookie', cookies);

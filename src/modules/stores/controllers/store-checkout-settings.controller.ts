@@ -2,15 +2,22 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiHeader,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { OrgRoles } from '@thallesp/nestjs-better-auth';
 import { seconds, Throttle } from '@nestjs/throttler';
 import { OrganizationRole } from '@/common/enums';
+import { CodedHttpError } from '@/common/errors';
 import {
   ActiveStore,
   ApiErrorResponse,
@@ -24,6 +31,13 @@ import {
   UpdateStoreCheckoutSettingsDto,
 } from '../dto';
 import { StoreCheckoutSettingsService } from '../services/store-checkout-settings.service';
+
+const EXPECTED_STORE_HEADER = 'x-expected-store-id';
+const expectedStoreHeader = {
+  name: EXPECTED_STORE_HEADER,
+  required: false,
+  description: 'Require the active organization to match this Store ID.',
+};
 
 @ApiTags('Store Checkout Settings')
 @ApiCookieAuth('mte.session_token')
@@ -65,9 +79,18 @@ export class StoreCheckoutSettingsController {
     HttpStatus.FORBIDDEN,
     'Owner or manager membership required',
   )
+  @ApiHeader(expectedStoreHeader)
+  @ApiErrorResponse(
+    HttpStatus.CONFLICT,
+    'ACTIVE_STORE_CHANGED: the active Store no longer matches the requested Store',
+  )
   @ResponseMessage('Store checkout settings retrieved successfully')
   @HttpCode(HttpStatus.OK)
-  getSettings(@ActiveStore() store: ActiveStoreContext) {
+  getSettings(
+    @ActiveStore() store: ActiveStoreContext,
+    @Headers(EXPECTED_STORE_HEADER) expectedStoreId?: string,
+  ) {
+    this.checkExpectedStore(store, expectedStoreId);
     return this.service.getSettings(store);
   }
 
@@ -97,9 +120,10 @@ export class StoreCheckoutSettingsController {
   @ApiErrorResponse(HttpStatus.BAD_REQUEST, 'Invalid complete settings body')
   @ApiErrorResponse(HttpStatus.UNAUTHORIZED, 'Authenticated session required')
   @ApiErrorResponse(HttpStatus.FORBIDDEN, 'Owner membership required')
+  @ApiHeader(expectedStoreHeader)
   @ApiErrorResponse(
     HttpStatus.CONFLICT,
-    'STALE_VERSION: settings changed concurrently; read the current version and retry',
+    'STALE_VERSION: settings changed concurrently, or ACTIVE_STORE_CHANGED: the active Store no longer matches the requested Store',
     {
       statusCode: 409,
       error: 'Conflict',
@@ -116,7 +140,22 @@ export class StoreCheckoutSettingsController {
   updateSettings(
     @ActiveStore() store: ActiveStoreContext,
     @Body() dto: UpdateStoreCheckoutSettingsDto,
+    @Headers(EXPECTED_STORE_HEADER) expectedStoreId?: string,
   ) {
+    this.checkExpectedStore(store, expectedStoreId);
     return this.service.updateSettings(store, dto);
+  }
+
+  private checkExpectedStore(
+    store: ActiveStoreContext,
+    expectedStoreId: string | undefined,
+  ) {
+    if (expectedStoreId !== undefined && expectedStoreId !== store.storeId) {
+      throw new CodedHttpError(
+        HttpStatus.CONFLICT,
+        'ACTIVE_STORE_CHANGED',
+        'The active Store has changed. Reload checkout settings for the active Store.',
+      );
+    }
   }
 }

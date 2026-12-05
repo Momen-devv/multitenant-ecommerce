@@ -1,0 +1,2 @@
+export const MIN_BAN_DURATION_SECONDS = 60;
+export const MAX_BAN_DURATION_SECONDS = 365 * 24 * 60 * 60;

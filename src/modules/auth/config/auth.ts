@@ -149,6 +149,7 @@ export function createAuth({
   const authOptions = {
     secret: configuration.secret,
     baseURL: configuration.baseURL,
+    trustedOrigins: configuration.trustedOrigins,
     onAPIError: {
       errorURL: configuration.errorURL,
     },

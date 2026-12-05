@@ -83,8 +83,9 @@ export class UsersService {
     imageKey: string | null,
     userId: string,
     headers: Record<string, string>,
+    image?: string | null,
   ) {
-    if (!imageKey) return;
+    if (!imageKey && !image) return;
 
     try {
       await this.authService.api.updateUser({
@@ -100,16 +101,17 @@ export class UsersService {
       throw error;
     }
 
-    await this.resourceCleanupQueue
-      .addDeleteOldFileJob(imageKey)
-      .catch((enqueueError) =>
-        this.logger.error(
-          `Failed to enqueue old file cleanup for "${imageKey}"`,
-          enqueueError,
-          UsersService.name,
-        ),
-      );
-
+    if (imageKey) {
+      await this.resourceCleanupQueue
+        .addDeleteOldFileJob(imageKey)
+        .catch((enqueueError) =>
+          this.logger.error(
+            `Failed to enqueue old file cleanup for "${imageKey}"`,
+            enqueueError,
+            UsersService.name,
+          ),
+        );
+    }
     this.logger.log('Profile image deleted', UsersService.name, { userId });
   }
 }

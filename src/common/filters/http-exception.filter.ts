@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
+import { isAPIError } from 'better-auth/api';
 import { LoggerService } from '@/infrastructure/logger/logger.service';
 import { Environment } from '../enums';
 import { getCorrelationId } from '../context/request-context';
@@ -34,7 +35,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const correlationId = getCorrelationId() ?? randomUUID();
 
-    const status = this.getStatus(exception);
+    // Server-side Better Auth calls throw their HTTP errors instead of returning a response.
+    const httpException =
+      isAPIError(exception) &&
+      exception.statusCode >= 400 &&
+      exception.statusCode < 500
+        ? new HttpException(
+            { message: exception.message, code: exception.body?.code },
+            exception.statusCode,
+            { cause: exception },
+          )
+        : exception;
+    const status = this.getStatus(httpException);
 
     const errorResponse: ErrorResponse = {
       statusCode: status,
@@ -42,8 +54,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: request.url,
       correlationId,
-      message: this.extractMessage(exception),
-      ...this.extractCodeAndDetails(exception),
+      message: this.extractMessage(httpException),
+      ...this.extractCodeAndDetails(httpException),
       ...(process.env.NODE_ENV === Environment.Development && {
         stack: exception instanceof Error ? exception.stack : undefined,
       }),

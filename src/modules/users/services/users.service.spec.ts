@@ -282,6 +282,21 @@ describe('UsersService', () => {
     const headers = { authorization: 'Bearer token123' };
 
     describe('when imageKey is null', () => {
+      it('should clear a provider image without scheduling storage cleanup', async () => {
+        await usersService.deleteProfileImage(
+          null,
+          userId,
+          headers,
+          'https://example.com/avatar.png',
+        );
+
+        expect(authService.api.updateUser).toHaveBeenCalledWith({
+          body: { image: null, imageKey: null },
+          headers: expect.any(Headers),
+        });
+        expect(resourceCleanupQueue.addDeleteOldFileJob).not.toHaveBeenCalled();
+      });
+
       it('should return immediately without calling any dependency', async () => {
         await usersService.deleteProfileImage(null, userId, headers);
 
