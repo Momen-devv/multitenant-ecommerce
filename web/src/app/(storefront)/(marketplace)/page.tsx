@@ -60,7 +60,7 @@ export default async function HomePage() {
             </Link>
           </div>
           {stores?.items.length ? (
-            <StoreGrid stores={stores.items} />
+            <StoreGrid stores={stores.items} showCategory={false} />
           ) : (
             <p className="rounded-xl border bg-neutral-50 px-5 py-6 text-sm text-muted-foreground">
               {stores

@@ -6,7 +6,13 @@ import { storeHref } from './product-display';
 
 type StoreCard = components['schemas']['MarketplaceStoresDto']['items'][number];
 
-export function StoreGrid({ stores }: { stores: StoreCard[] }) {
+export function StoreGrid({
+  stores,
+  showCategory = true,
+}: {
+  stores: StoreCard[];
+  showCategory?: boolean;
+}) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
       {stores.map(({ slug, name, category, imageUrl }) => (
@@ -29,7 +35,7 @@ export function StoreGrid({ stores }: { stores: StoreCard[] }) {
                 <h3 className="wrap-break-word text-sm font-semibold group-hover:underline sm:text-base">
                   {name}
                 </h3>
-                {category && (
+                {showCategory && category && (
                   <p className="mt-0.5 text-sm text-muted-foreground">
                     {category}
                   </p>
