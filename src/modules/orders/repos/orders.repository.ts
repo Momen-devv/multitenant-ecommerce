@@ -1377,6 +1377,8 @@ export class OrdersRepository {
       ...this.summary(order),
       version: order.version,
       subtotal: order.subtotal,
+      couponCode: order.couponCode,
+      discountAmount: order.discountAmount,
       shippingFee: order.shippingFee,
       refundedAmount: order.refundedAmount,
       paymentReviewRequired: order.paymentReviewRequired,

@@ -15,14 +15,25 @@ export function renderOrderEmail(
 ): { subject: string; html: string } {
   const name = intent.recipientName;
   const orderId = intent.orderId;
-  const total = `${intent.currency.toUpperCase()} ${(intent.total / 100).toFixed(2)}`;
+  const formatAmount = (amount: number) =>
+    `${intent.currency.toUpperCase()} ${(amount / 100).toFixed(2)}`;
+  const total = formatAmount(intent.total);
   const reason = intent.reason ?? 'Not provided';
 
   switch (intent.type) {
     case OrderEmailType.Placed:
       return {
         subject: 'Your order has been placed',
-        html: orderPlacedTemplate(name, orderId, total, orderUrl),
+        html: orderPlacedTemplate(
+          name,
+          orderId,
+          total,
+          orderUrl,
+          intent.coupon && {
+            code: intent.coupon.code,
+            discount: formatAmount(intent.coupon.amount),
+          },
+        ),
       };
     case OrderEmailType.Shipped:
       return {

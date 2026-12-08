@@ -25,5 +25,6 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "useUnknownInCatchVariables": true
-  }
+  },
+  "exclude": ["node_modules", "dist", "web"]
 }

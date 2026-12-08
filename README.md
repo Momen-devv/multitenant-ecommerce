@@ -89,15 +89,15 @@ STRIPE_SECRET_KEY=replace-with-sandbox-key
 STRIPE_WEBHOOK_SECRET=replace-with-platform-signing-secret
 STRIPE_CONNECT_WEBHOOK_SECRET=replace-with-connect-signing-secret
 STRIPE_CONNECT_SANDBOX_MODE=true
-STRIPE_CONNECT_ONBOARDING_RETURN_URL=http://localhost:3000
-STRIPE_CONNECT_ONBOARDING_REFRESH_URL=http://localhost:3000
-STRIPE_CHECKOUT_SUCCESS_URL=http://localhost:3000
-STRIPE_CHECKOUT_CANCEL_URL=http://localhost:3000
+STRIPE_CONNECT_ONBOARDING_RETURN_URL=http://localhost:3001/manage/settings/payments?stripe=return
+STRIPE_CONNECT_ONBOARDING_REFRESH_URL=http://localhost:3001/manage/settings/payments?stripe=refresh
+STRIPE_CHECKOUT_SUCCESS_URL=http://localhost:3001/account/checkouts?return=payment
+STRIPE_CHECKOUT_CANCEL_URL=http://localhost:3001/account/checkouts?return=cancel
 STRIPE_TIMEOUT_MS=10000
 STRIPE_MAX_NETWORK_RETRIES=2
 ```
 
-The redirect URLs above are local placeholders; point them at your frontend pages when testing onboarding or checkout. Register Google and GitHub callback URLs under `/api/auth/callback/google` and `/api/auth/callback/github` on your API origin when testing social sign-in.
+The Stripe redirect URLs above point to the local Next.js frontend. Set them to your frontend origin for other environments. Register Google and GitHub callback URLs under `/api/auth/callback/google` and `/api/auth/callback/github` on your API origin when testing social sign-in.
 
 The authoritative configuration requirements are in [env.validation.ts](src/core/config/env.validation.ts). See [core configuration](src/core/README.md) for optional settings, defaults, and benchmark configuration.
 
@@ -125,6 +125,10 @@ npm run start:dev
 Storage checks the configured bucket during startup and creates it when S3 reports `NotFound`. LocalStack must be reachable before starting the API.
 
 Open `http://localhost:3000/api` for Swagger. Check `http://localhost:3000/api/v1/health/ready` to verify PostgreSQL, Redis, and BullMQ connectivity. See [health probes](src/modules/health/README.md) for what each probe checks.
+
+### 5. Run the frontend
+
+In a second terminal, run `npm ci --prefix web` and `npm run dev --prefix web`. Open [the marketplace](http://localhost:3001). See the [frontend README](web/README.md) for the preview routes, trusted origin configuration, and template licenses.
 
 ## API access
 

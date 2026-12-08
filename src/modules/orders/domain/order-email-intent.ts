@@ -22,6 +22,7 @@ export type OrderEmailIntent = {
   total: number;
   currency: string;
   reason: string | null;
+  coupon?: { code: string; amount: number };
 };
 
 /** Accept intents written before recipient details were added without querying
@@ -38,6 +39,7 @@ export function parseOrderEmailIntent(value: unknown): OrderEmailIntent | null {
     typeof input.type === 'string' &&
     parseOrderEmailType(input.type) !== null
   ) {
+    const coupon = input.coupon as Record<string, unknown> | undefined;
     return {
       type: input.type as OrderEmailType,
       orderId: input.orderId,
@@ -48,6 +50,13 @@ export function parseOrderEmailIntent(value: unknown): OrderEmailIntent | null {
       total: input.total,
       currency: input.currency,
       reason: typeof input.reason === 'string' ? input.reason : null,
+      ...(coupon &&
+      typeof coupon.code === 'string' &&
+      typeof coupon.amount === 'number' &&
+      Number.isSafeInteger(coupon.amount) &&
+      coupon.amount > 0
+        ? { coupon: { code: coupon.code, amount: coupon.amount } }
+        : {}),
     };
   }
   return null;
