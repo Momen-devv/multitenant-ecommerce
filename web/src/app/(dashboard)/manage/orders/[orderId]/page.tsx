@@ -22,8 +22,9 @@ export default async function StoreOrderPage({
     storeOrderHref(orderId),
     searchParams,
   );
-  if (!access.store || !access.canViewStoreOrders) notFound();
-  const { storeId, storeName } = access.store;
+  const { store } = access;
+  if (!store || !access.canViewStoreOrders) return notFound();
+  const { storeId, storeName } = store;
   const api = await getServerApi();
   const { body } = await api
     .request(storeOrderEndpoint, 'get', {

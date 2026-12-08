@@ -15,14 +15,12 @@ export async function listCategories(
     const { body } = await api.request('/api/v1/categories', 'get', {
       query: { limit: 100, cursor },
     });
-    if (
-      !body.data ||
-      body.data.items.some((item) => item.storeId !== storeId)
-    ) {
-      notFound();
+    const { data } = body;
+    if (!data || data.items.some((item) => item.storeId !== storeId)) {
+      return notFound();
     }
-    items.push(...body.data.items);
-    const { hasNextPage, nextCursor } = body.data.pageInfo;
+    items.push(...data.items);
+    const { hasNextPage, nextCursor } = data.pageInfo;
     cursor = hasNextPage && nextCursor ? nextCursor : undefined;
   } while (cursor);
 

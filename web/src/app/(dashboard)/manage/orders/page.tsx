@@ -30,8 +30,9 @@ export default async function StoreOrdersPage({
   searchParams,
 }: PageProps<'/manage/orders'>) {
   const access = await requireDashboardAccess(storeOrdersPath, searchParams);
-  if (!access.store || !access.canViewStoreOrders) notFound();
-  const { storeId, storeName } = access.store;
+  const { store } = access;
+  if (!store || !access.canViewStoreOrders) return notFound();
+  const { storeId, storeName } = store;
   const query = await searchParams;
   const cursor = typeof query.cursor === 'string' ? query.cursor : undefined;
   const api = await getServerApi();

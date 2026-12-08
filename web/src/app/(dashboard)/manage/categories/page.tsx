@@ -17,12 +17,14 @@ export default async function ManageCategoriesPage({
     '/manage/categories',
     searchParams,
   );
-  if (!access.canManageCategories || !access.store) notFound();
+  const activeStore = access.store;
+  if (!access.canManageCategories || !activeStore) return notFound();
+  const { storeId } = activeStore;
 
   const api = await getServerApi();
   const [profile, categories] = await Promise.all([
     api.request('/api/v1/stores/me', 'get'),
-    listCategories(api, access.store.storeId),
+    listCategories(api, storeId),
   ]).catch((error: unknown) => {
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
       notFound();
@@ -30,7 +32,7 @@ export default async function ManageCategoriesPage({
     throw error;
   });
   const store = profile.body.data;
-  if (store?.id !== access.store.storeId) notFound();
+  if (!store || store.id !== storeId) return notFound();
 
   return (
     <DashboardShell access={access}>

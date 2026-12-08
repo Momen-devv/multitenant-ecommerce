@@ -30,8 +30,9 @@ export default async function ProductEditorPage({
     `/manage/products/${productId}`,
     searchParams,
   );
-  if (!access.store) notFound();
-  const storeId = access.store.storeId;
+  const activeStore = access.store;
+  if (!activeStore) return notFound();
+  const { storeId } = activeStore;
   const api = await getServerApi();
   if (!access.canViewProducts) {
     if (creating || !access.canModerateComments) notFound();
@@ -52,11 +53,14 @@ export default async function ProductEditorPage({
           notFound();
         throw error;
       });
+    const product = body.data;
     if (
-      body.data?.id !== productId.toLowerCase() ||
-      body.data.storeId !== storeId
-    )
-      notFound();
+      !product ||
+      product.id !== productId.toLowerCase() ||
+      product.storeId !== storeId
+    ) {
+      return notFound();
+    }
 
     return (
       <DashboardShell access={access}>
@@ -67,7 +71,7 @@ export default async function ProductEditorPage({
           >
             Back to storefront
           </Link>
-          <h1 className="text-2xl font-semibold">{body.data.name}</h1>
+          <h1 className="text-2xl font-semibold">{product.name}</h1>
           <StoreCommentModeration
             key={`${storeId}/${productId}`}
             product={{ productId, productSlug, storeSlug }}
@@ -95,8 +99,12 @@ export default async function ProductEditorPage({
   });
   const store = profile.body.data;
   const product = details?.body.data ?? null;
-  if (store?.id !== storeId || (!creating && product?.storeId !== store.id)) {
-    notFound();
+  if (
+    !store ||
+    store.id !== storeId ||
+    (!creating && product?.storeId !== storeId)
+  ) {
+    return notFound();
   }
 
   return (

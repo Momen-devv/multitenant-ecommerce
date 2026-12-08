@@ -18,7 +18,7 @@ export default async function CategoryPage({
     searchParams,
   ]);
   const category = categories.find(({ slug }) => slug === categorySlug);
-  if (!category) notFound();
+  if (!category) return notFound();
 
   return (
     <StorefrontCatalog
