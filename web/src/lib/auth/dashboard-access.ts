@@ -23,7 +23,9 @@ export async function requireDashboardAccess(
     pathname === '/manage' || pathname.startsWith('/manage/');
   const [store, connectedStores] = await Promise.all([
     getStoreAccess(session.activeOrganizationId),
-    isStoreManagement || session.activeOrganizationId ? getMyStores() : undefined,
+    isStoreManagement || session.activeOrganizationId
+      ? getMyStores()
+      : undefined,
   ]);
   const storefront =
     store?.status === 'active'
@@ -59,6 +61,7 @@ export async function requireDashboardAccess(
     canModerateComments: canModerateStoreComments(store),
     canViewStoreOrders: canViewStoreTeam,
     canManageCategories: ownsActiveStore,
+    canManageCoupons: isStoreOwner,
   };
 }
 

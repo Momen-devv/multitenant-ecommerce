@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
@@ -7,12 +7,14 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   Min,
   MinLength,
   MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { COUPON_CODE_MESSAGE, COUPON_CODE_PATTERN } from './coupon.dto';
 
 export const ORDER_STATUSES = [
   'placed',
@@ -41,6 +43,14 @@ export class CreateCheckoutQuoteDto {
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)
   version!: number;
+
+  @ApiPropertyOptional({ minLength: 3, maxLength: 32, example: 'WELCOME10' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @Matches(COUPON_CODE_PATTERN, { message: COUPON_CODE_MESSAGE })
+  couponCode?: string;
 }
 export class StartCheckoutDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() quoteId!: string;
@@ -120,6 +130,8 @@ export class QuoteResponseDto {
   @ApiProperty() paymentMethod!: string;
   @ApiProperty({ type: () => [CheckoutItemDto] }) items!: CheckoutItemDto[];
   @ApiProperty() subtotal!: number;
+  @ApiProperty({ type: String, nullable: true }) couponCode!: string | null;
+  @ApiProperty({ minimum: 0 }) discountAmount!: number;
   @ApiProperty() shippingFee!: number;
   @ApiProperty() total!: number;
   @ApiProperty({ type: () => CheckoutContactDto })
@@ -155,6 +167,8 @@ export class OrderResponseDto {
   @ApiProperty({ enum: ORDER_PAYMENT_STATUSES }) paymentStatus!: string;
   @ApiProperty({ enum: ['usd'] }) currency!: string;
   @ApiProperty({ minimum: 0 }) subtotal!: number;
+  @ApiProperty({ type: String, nullable: true }) couponCode!: string | null;
+  @ApiProperty({ minimum: 0 }) discountAmount!: number;
   @ApiProperty({ minimum: 0, maximum: 1_000_000 }) shippingFee!: number;
   @ApiProperty({ minimum: 50, maximum: 99_999_999 }) total!: number;
   @ApiProperty({ minimum: 0 }) refundedAmount!: number;

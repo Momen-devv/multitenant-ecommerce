@@ -47,7 +47,9 @@ import { OutboxEventType } from '@/common/enums/outbox-event-type.enum';
 import type {
   CreateCheckoutQuoteDto,
   CheckoutQueryDto,
+  OrderResponseDto,
   StartCheckoutDto,
+  StartCheckoutResponseDto,
 } from '../dto';
 import { PAYMENT_GATEWAY } from '@/infrastructure/payments/payment.tokens';
 import type {
@@ -61,6 +63,8 @@ import type { PaymentEnvironment } from '@/infrastructure/payments/payment-envir
 import { compileApiQuery } from '@/common/api-query';
 import { checkoutAttemptQuery } from '../queries/checkout-attempt.query';
 import { deleteCart } from '@/infrastructure/database/delete-cart';
+import { paymentMerchandise } from '../domain/coupon-discount';
+import { CouponsRepository } from './coupons.repository';
 
 type Database = NodePgDatabase<typeof schema>;
 const QUOTE_MS = 5 * 60 * 1000;
@@ -85,6 +89,7 @@ export class CheckoutRepository {
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
     @Inject(stripeConfig.KEY)
     private readonly stripe: ConfigType<typeof stripeConfig>,
+    private readonly coupons: CouponsRepository,
   ) {}
 
   async quote(userId: string, storeId: string, dto: CreateCheckoutQuoteDto) {
@@ -97,6 +102,7 @@ export class CheckoutRepository {
         dto.paymentMethod,
         dto.version,
         false,
+        dto.couponCode,
       );
       const expiresAt = new Date(Date.now() + QUOTE_MS);
       const [quote] = await tx
@@ -120,6 +126,8 @@ export class CheckoutRepository {
         paymentMethod: snapshot.paymentMethod,
         items: snapshot.items,
         subtotal: snapshot.subtotal,
+        couponCode: snapshot.coupon?.code ?? null,
+        discountAmount: snapshot.coupon?.amount ?? 0,
         shippingFee: snapshot.shippingFee,
         total: snapshot.total,
         accountContact: snapshot.accountContact,
@@ -215,6 +223,7 @@ export class CheckoutRepository {
         quote.snapshot.paymentMethod,
         quote.cartVersion,
         true,
+        quote.snapshot.coupon?.code,
       );
       if (this.hash(snapshot) !== quote.snapshotHash)
         throw new CodedHttpError(
@@ -269,6 +278,7 @@ export class CheckoutRepository {
           quoteReferenceId: quote.id,
           paymentMethod: 'cash_on_delivery',
           status: 'succeeded',
+          couponId: snapshot.coupon?.id,
           snapshot,
           idempotencyKey,
           requestHash,
@@ -288,6 +298,8 @@ export class CheckoutRepository {
           version: 1,
           currency: 'usd',
           subtotal: snapshot.subtotal,
+          couponCode: snapshot.coupon?.code,
+          discountAmount: snapshot.coupon?.amount ?? 0,
           shippingFee: snapshot.shippingFee,
           total: snapshot.total,
           accountEmail: snapshot.accountContact.email,
@@ -342,6 +354,12 @@ export class CheckoutRepository {
           total: snapshot.total,
           currency: snapshot.currency,
           reason: null,
+          ...(snapshot.coupon && {
+            coupon: {
+              code: snapshot.coupon.code,
+              amount: snapshot.coupon.amount,
+            },
+          }),
         },
       });
       await tx
@@ -455,6 +473,7 @@ export class CheckoutRepository {
         'online',
         quote.cartVersion,
         true,
+        quote.snapshot.coupon?.code,
       );
       if (this.hash(snapshot) !== quote.snapshotHash) {
         throw new CodedHttpError(
@@ -508,6 +527,7 @@ export class CheckoutRepository {
           quoteReferenceId: quote.id,
           paymentMethod: 'online',
           status: 'creating',
+          couponId: snapshot.coupon?.id,
           snapshot,
           idempotencyKey,
           requestHash,
@@ -519,12 +539,7 @@ export class CheckoutRepository {
           providerRequest: {
             version: 1,
             customerEmail: snapshot.accountContact.email,
-            lineItems: snapshot.items.map((item) => ({
-              quantity: item.quantity,
-              unitAmount: item.unitPrice,
-              productName: item.name,
-              productDescription: item.variantTitle,
-            })),
+            lineItems: paymentMerchandise(snapshot),
             shippingFee: snapshot.shippingFee,
             successUrl: shopperReturnUrl(
               this.stripe.checkoutSuccessUrl,
@@ -1013,20 +1028,19 @@ export class CheckoutRepository {
       return;
     }
     const metadata = { attemptId: attempt.id, storeId: attempt.storeId };
+    const merchandise = attempt.snapshot.coupon
+      ? (attempt.providerRequest?.lineItems ??
+        paymentMerchandise(attempt.snapshot))
+      : paymentMerchandise(attempt.snapshot);
     const session = await this.gateway.createCheckoutSession(
       attempt.connectedAccountId,
       {
         mode: 'payment',
         customerEmail: attempt.snapshot.accountContact.email,
         lineItems: [
-          ...attempt.snapshot.items.map((item) => ({
-            quantity: item.quantity,
-            priceData: {
-              currency: 'usd' as const,
-              unitAmount: item.unitPrice,
-              productName: item.name,
-              productDescription: item.variantTitle,
-            },
+          ...merchandise.map(({ quantity, ...price }) => ({
+            quantity,
+            priceData: { currency: attempt.snapshot.currency, ...price },
           })),
           ...(attempt.snapshot.shippingFee > 0
             ? [
@@ -1226,6 +1240,8 @@ export class CheckoutRepository {
           version: 1,
           currency: attempt.snapshot.currency,
           subtotal: attempt.snapshot.subtotal,
+          couponCode: attempt.snapshot.coupon?.code,
+          discountAmount: attempt.snapshot.coupon?.amount ?? 0,
           shippingFee: attempt.snapshot.shippingFee,
           total: attempt.snapshot.total,
           accountEmail: attempt.snapshot.accountContact.email,
@@ -1287,6 +1303,12 @@ export class CheckoutRepository {
           total: attempt.snapshot.total,
           currency: attempt.snapshot.currency,
           reason: null,
+          ...(attempt.snapshot.coupon && {
+            coupon: {
+              code: attempt.snapshot.coupon.code,
+              amount: attempt.snapshot.coupon.amount,
+            },
+          }),
         },
       });
       await tx
@@ -1408,6 +1430,7 @@ export class CheckoutRepository {
     paymentMethod: 'cash_on_delivery' | 'online',
     version: number,
     lock: boolean,
+    couponCode?: string,
   ): Promise<CheckoutSnapshot> {
     const [cart] = await (lock
       ? tx
@@ -1584,18 +1607,35 @@ export class CheckoutRepository {
       };
     });
     const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
-    const total = subtotal + settings.shippingFee;
-    if (!Number.isSafeInteger(total) || total < MIN_TOTAL || total > MAX_TOTAL)
+    const grossTotal = subtotal + settings.shippingFee;
+    if (
+      !Number.isSafeInteger(grossTotal) ||
+      grossTotal < MIN_TOTAL ||
+      grossTotal > MAX_TOTAL
+    ) {
       throw new CodedHttpError(
         HttpStatus.BAD_REQUEST,
         'AMOUNT_OUT_OF_RANGE',
         'Checkout total is outside the supported range.',
       );
+    }
+    const coupon = couponCode
+      ? await this.coupons.apply(tx, storeId, couponCode, subtotal, lock)
+      : undefined;
+    const total = grossTotal - (coupon?.amount ?? 0);
+    if (total < MIN_TOTAL) {
+      throw new CodedHttpError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'COUPON_UNAVAILABLE',
+        'This coupon would bring the checkout total below the supported minimum.',
+      );
+    }
     return {
       cartId: cart.id,
       cartVersion: cart.version,
       items,
       subtotal,
+      ...(coupon ? { coupon } : {}),
       shippingFee: settings.shippingFee,
       total,
       currency: 'usd',
@@ -1671,7 +1711,7 @@ export class CheckoutRepository {
     tx: Database,
     userId: string,
     attemptId: string,
-  ): Promise<object> {
+  ): Promise<StartCheckoutResponseDto> {
     const [result] = await tx
       .select({ attempt: checkoutAttempts, storeName: store.name })
       .from(checkoutAttempts)
@@ -1724,7 +1764,7 @@ export class CheckoutRepository {
     tx: Database,
     userId: string,
     orderId: string,
-  ): Promise<object> {
+  ): Promise<OrderResponseDto> {
     const [order] = await tx
       .select()
       .from(orders)
@@ -1763,6 +1803,8 @@ export class CheckoutRepository {
           ? ['cancel']
           : [],
       subtotal: order.subtotal,
+      couponCode: order.couponCode,
+      discountAmount: order.discountAmount,
       shippingFee: order.shippingFee,
       carrier: order.carrier,
       trackingNumber: order.trackingNumber,

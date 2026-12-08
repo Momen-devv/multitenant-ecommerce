@@ -15,6 +15,7 @@ import {
   Shield,
   Store,
   Tags,
+  Ticket,
   User,
   Users,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ const icons = {
   '/manage/orders': Package,
   '/manage/products': Package,
   '/manage/categories': Tags,
+  '/manage/coupons': Ticket,
   '/manage/team': Users,
   '/manage/assistant': Bot,
   '/manage/settings/store': Settings,

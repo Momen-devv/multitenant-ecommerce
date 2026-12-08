@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CheckoutController } from './controllers/checkout.controller';
+import { StoreCouponsController } from './controllers/store-coupons.controller';
+import { CouponsRepository } from './repos/coupons.repository';
 import { UserOrdersController } from './controllers/user-orders.controller';
 import { StoreOrdersController } from './controllers/store-orders.controller';
 import { StoresModule } from '../stores/stores.module';
@@ -23,12 +25,14 @@ import { EmailQueueModule } from '@/infrastructure/queue/email/email-queue.modul
   ],
   controllers: [
     CheckoutController,
+    StoreCouponsController,
     UserOrdersController,
     StoreOrdersController,
   ],
   providers: [
     OrdersService,
     CheckoutRepository,
+    CouponsRepository,
     OrdersRepository,
     { provide: CHECKOUT_REPOSITORY, useExisting: CheckoutRepository },
     { provide: ORDERS_REPOSITORY, useExisting: OrdersRepository },

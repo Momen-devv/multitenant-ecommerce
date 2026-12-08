@@ -1753,6 +1753,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stores/me/coupons/{couponId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["deactivateStoreCoupon"];
+        trace?: never;
+    };
+    "/api/v1/stores/me/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStoreCoupons"];
+        put?: never;
+        post: operations["createStoreCoupon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stores/{storeId}/cart": {
         parameters: {
             query?: never;
@@ -3340,6 +3372,8 @@ export interface components {
         CreateCheckoutQuoteDto: {
             /** Format: uuid */
             addressId: string;
+            /** @example WELCOME10 */
+            couponCode?: string;
             /** @enum {string} */
             paymentMethod: "cash_on_delivery" | "online";
             version: number;
@@ -3497,6 +3531,18 @@ export interface components {
              */
             status: "active" | "archived";
             weightGrams?: Record<string, never> | null;
+        };
+        CreateStoreCouponDto: {
+            /** @example WELCOME10 */
+            code: string;
+            /** @enum {string} */
+            discountType: "percentage" | "fixed";
+            /** @description Whole percentage points or cents for a fixed discount. */
+            discountValue: number;
+            /** Format: date-time */
+            expiresAt?: string;
+            minimumSubtotal?: number;
+            usageLimit?: number;
         };
         CreateStoreDto: {
             /**
@@ -3751,12 +3797,14 @@ export interface components {
             /** Format: date-time */
             cancelledAt?: Record<string, never> | null;
             carrier?: Record<string, never> | null;
+            couponCode: string | null;
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
             currency: "usd";
             /** Format: date-time */
             deliveredAt?: Record<string, never> | null;
+            discountAmount: number;
             /** Format: uuid */
             id: string;
             items: components["schemas"]["CheckoutItemDto"][];
@@ -4165,7 +4213,9 @@ export interface components {
         QuoteResponseDto: {
             accountContact: components["schemas"]["CheckoutContactDto"];
             cartVersion: number;
+            couponCode: string | null;
             currency: string;
+            discountAmount: number;
             /** Format: date-time */
             expiresAt: string;
             /** Format: uuid */
@@ -4452,6 +4502,26 @@ export interface components {
             shippingPolicy: string | null;
             /** @example 1 */
             version: number;
+        };
+        StoreCouponListDto: {
+            items: components["schemas"]["StoreCouponDto"][];
+            nextAfter: string | null;
+        };
+        StoreCouponDto: {
+            code: string;
+            /** Format: date-time */
+            deactivatedAt: string | null;
+            /** @enum {string} */
+            discountType: "percentage" | "fixed";
+            discountValue: number;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: uuid */
+            id: string;
+            minimumSubtotal: number;
+            reservedCount: number;
+            usageLimit: number | null;
+            usedCount: number;
         };
         StorefrontResponseDto: {
             checkout: components["schemas"]["StoreCheckoutOptionsResponseDto"];
@@ -10006,6 +10076,104 @@ export interface operations {
             };
         };
     };
+    deactivateStoreCoupon: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-expected-store-id"?: string;
+            };
+            path: {
+                couponId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Coupon deactivated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store owner membership required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 403 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+            /** @description Coupon not found in the Store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 404 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
+    createStoreCoupon: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-expected-store-id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStoreCouponDto"];
+            };
+        };
+        responses: {
+            /** @description Coupon created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["StoreCouponDto"];
+                    };
+                };
+            };
+            /** @description Store owner membership required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 403 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+            /** @description Coupon code already exists in the Store or the active Store changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 409 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
     getStoreCart: {
         parameters: {
             query?: never;
@@ -10191,6 +10359,45 @@ export interface operations {
             };
         };
     };
+    listStoreCoupons: {
+        parameters: {
+            query?: {
+                /** @description Start after this coupon code. */
+                after?: string;
+            };
+            header?: {
+                "x-expected-store-id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store coupons retrieved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["StoreCouponListDto"];
+                    };
+                };
+            };
+            /** @description Store owner membership required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 403 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
     startCheckout: {
         parameters: {
             query?: never;
@@ -10250,6 +10457,18 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"] & {
                         /** @example 409 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+            /** @description COUPON_UNAVAILABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 422 */
                         statusCode?: unknown;
                     };
                 };
@@ -10492,6 +10711,18 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"] & {
                         /** @example 409 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+            /** @description COUPON_UNAVAILABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 422 */
                         statusCode?: unknown;
                     };
                 };

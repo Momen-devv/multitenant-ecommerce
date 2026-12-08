@@ -3,6 +3,7 @@ import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -18,6 +19,7 @@ import {
 import { user } from './auth.schema';
 import { store } from './app.schema';
 import { carts } from './carts.schema';
+import { storeCoupons } from './coupons.schema';
 import { inventoryPolicy } from './products.schema';
 import { paymentEnvironmentEnum } from './store-payments.schema';
 import type { OrderEmailIntent } from '@/modules/orders/domain/order-email-intent';
@@ -83,6 +85,7 @@ export type CheckoutSnapshot = {
     inventoryPolicy: 'tracked' | 'untracked';
   }>;
   subtotal: number;
+  coupon?: { id: string; code: string; amount: number };
   shippingFee: number;
   total: number;
   currency: 'usd';
@@ -99,6 +102,15 @@ export type CheckoutSnapshot = {
     countryCode: string;
   };
   shippingPolicy: string | null;
+};
+
+type CheckoutProviderRequest = Record<string, unknown> & {
+  lineItems?: Array<{
+    quantity: number;
+    unitAmount: number;
+    productName: string;
+    productDescription: string;
+  }>;
 };
 
 export const checkoutQuotes = pgTable(
@@ -144,6 +156,7 @@ export const checkoutAttempts = pgTable(
       onDelete: 'set null',
     }),
     quoteReferenceId: uuid('quote_reference_id').notNull(),
+    couponId: uuid('coupon_id'),
     paymentMethod: checkoutPaymentMethod('payment_method').notNull(),
     status: checkoutAttemptStatus('status').notNull(),
     snapshot: jsonb('snapshot').$type<CheckoutSnapshot>().notNull(),
@@ -157,7 +170,7 @@ export const checkoutAttempts = pgTable(
     paymentIntentId: varchar('payment_intent_id', { length: 255 }),
     paymentChargeId: varchar('payment_charge_id', { length: 255 }),
     providerRequestKey: varchar('provider_request_key', { length: 255 }),
-    providerRequest: jsonb('provider_request').$type<Record<string, unknown>>(),
+    providerRequest: jsonb('provider_request').$type<CheckoutProviderRequest>(),
     providerDispatchedAt: timestamp('provider_dispatched_at', {
       withTimezone: true,
     }),
@@ -197,6 +210,14 @@ export const checkoutAttempts = pgTable(
       .on(t.paymentEnvironment, t.connectedAccountId, t.paymentChargeId)
       .where(sql`${t.paymentChargeId} IS NOT NULL`),
     index('checkout_attempts_recovery_due_idx').on(t.status, t.nextRetryAt),
+    index('checkout_attempts_coupon_status_idx')
+      .on(t.couponId, t.status)
+      .where(sql`${t.couponId} IS NOT NULL`),
+    foreignKey({
+      name: 'checkout_attempts_store_coupon_fk',
+      columns: [t.storeId, t.couponId],
+      foreignColumns: [storeCoupons.storeId, storeCoupons.id],
+    }),
     index('checkout_attempts_lease_idx').on(t.status, t.leaseExpiresAt),
     index('checkout_attempts_user_created_idx').on(t.userId, t.createdAt, t.id),
   ],
@@ -219,6 +240,8 @@ export const orders = pgTable(
     version: integer('version').notNull().default(1),
     currency: varchar('currency', { length: 3 }).notNull().default('usd'),
     subtotal: integer('subtotal').notNull(),
+    couponCode: varchar('coupon_code', { length: 32 }),
+    discountAmount: integer('discount_amount').notNull().default(0),
     shippingFee: integer('shipping_fee').notNull(),
     total: integer('total').notNull(),
     refundedAmount: integer('refunded_amount').notNull().default(0),
@@ -257,7 +280,14 @@ export const orders = pgTable(
     ),
     check(
       'orders_amounts_check',
-      sql`${t.subtotal} >= 0 AND ${t.shippingFee} >= 0 AND ${t.total} = ${t.subtotal} + ${t.shippingFee} AND ${t.refundedAmount} >= 0`,
+      sql`${t.subtotal} >= 0 AND ${t.shippingFee} >= 0 AND ${t.total} = ${t.subtotal} - ${t.discountAmount} + ${t.shippingFee} AND ${t.refundedAmount} >= 0`,
+    ),
+    check(
+      'orders_coupon_discount_check',
+      sql`(
+        (${t.couponCode} IS NULL AND ${t.discountAmount} = 0)
+        OR (${t.couponCode} IS NOT NULL AND ${t.discountAmount} BETWEEN 1 AND ${t.subtotal})
+      )`,
     ),
     check(
       'orders_carrier_tracking_pair_check',

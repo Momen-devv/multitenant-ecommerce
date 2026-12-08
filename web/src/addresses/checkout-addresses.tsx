@@ -42,6 +42,7 @@ export function CheckoutAddresses({
   const [adding, setAdding] = useState(false);
   const [refreshing, startTransition] = useTransition();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>();
+  const [couponCode, setCouponCode] = useState('');
   const [quote, setQuote] = useState<CheckoutQuote>();
   const [expiredQuoteId, setExpiredQuoteId] = useState<string>();
   const [pending, setPending] = useState<'quote' | 'start'>();
@@ -117,7 +118,12 @@ export function CheckoutAddresses({
     try {
       const { body } = await api.request(quoteEndpoint, 'post', {
         params: { storeId },
-        body: { addressId: selected.id, paymentMethod: method, version },
+        body: {
+          addressId: selected.id,
+          paymentMethod: method,
+          version,
+          couponCode: couponCode.trim() || undefined,
+        },
       });
       setQuote(checkoutData(body));
     } catch (error) {
@@ -238,6 +244,19 @@ export function CheckoutAddresses({
               Edit checkout details
             </Button>
           )}
+          {!retry && !expired && quote.couponCode && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setCouponCode('');
+                resetQuote();
+              }}
+            >
+              Remove coupon
+            </Button>
+          )}
           {retry && (
             <Link href="/account/checkouts" className="text-sm underline">
               View checkout activity
@@ -315,6 +334,25 @@ export function CheckoutAddresses({
         disabled={adding || busy}
         onChange={setPaymentMethod}
       />
+      <div className="space-y-2">
+        <label htmlFor="checkout-coupon" className="block text-sm font-medium">
+          Coupon code <span className="font-normal text-muted-foreground">(optional)</span>
+        </label>
+        <input
+          id="checkout-coupon"
+          className="w-full max-w-xs rounded-md border border-input bg-background px-3 py-2 text-sm"
+          value={couponCode}
+          maxLength={32}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          disabled={adding || busy}
+          onChange={(event) => {
+            setCouponCode(event.target.value);
+            if (!refreshRequired) setError(undefined);
+          }}
+        />
+      </div>
       {errorMessage}
       {refreshRequired ? (
         <Button

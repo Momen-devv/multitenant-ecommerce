@@ -29,6 +29,7 @@ export function DashboardShell({
     '/manage/orders': access.canViewStoreOrders,
     '/manage/products': access.canViewProducts,
     '/manage/categories': access.canManageCategories,
+    '/manage/coupons': access.canManageCoupons,
     '/manage/team': access.canViewStoreTeam,
     '/manage/assistant': access.canManageStoreProfile,
     '/manage/settings/store': access.canManageStoreProfile,

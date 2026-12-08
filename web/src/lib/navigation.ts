@@ -12,6 +12,7 @@ export const dashboardLinks = [
   { name: 'Store orders', href: '/manage/orders' },
   { name: 'Products', href: '/manage/products' },
   { name: 'Categories', href: '/manage/categories' },
+  { name: 'Coupons', href: '/manage/coupons' },
   { name: 'Team', href: '/manage/team' },
   { name: 'Store assistant', href: '/manage/assistant' },
   { name: 'Store settings', href: '/manage/settings/store' },

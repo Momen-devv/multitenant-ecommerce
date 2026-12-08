@@ -9,6 +9,8 @@ export function PurchaseSummary({
     CheckoutQuote,
     | 'items'
     | 'subtotal'
+    | 'couponCode'
+    | 'discountAmount'
     | 'shippingFee'
     | 'total'
     | 'currency'
@@ -35,6 +37,12 @@ export function PurchaseSummary({
           <dt>Subtotal</dt>
           <dd>{formatPrice(purchase.subtotal, currency)}</dd>
         </div>
+        {purchase.discountAmount > 0 && (
+          <div className="flex justify-between gap-4">
+            <dt>Coupon {purchase.couponCode}</dt>
+            <dd>−{formatPrice(purchase.discountAmount, currency)}</dd>
+          </div>
+        )}
         <div className="flex justify-between gap-4">
           <dt>Shipping</dt>
           <dd>{formatPrice(purchase.shippingFee, currency)}</dd>
