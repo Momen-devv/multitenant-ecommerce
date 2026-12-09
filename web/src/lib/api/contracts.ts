@@ -258,21 +258,10 @@ interface RequestBodyOverrides {
   '/api/v1/products': { post: ProductDraftFields };
   '/api/v1/products/setup': {
     post: ProductDraftFields &
-      Pick<Schemas['CreateProductSetupDto'], 'variants'>;
+      Pick<Schemas['CreateProductSetupDto'], 'options' | 'variants'>;
   };
   '/api/v1/products/{productId}': {
     patch: { name?: string; description?: string | null };
-  };
-  '/api/v1/categories': {
-    post: Omit<Schemas['CreateCategoryDto'], 'description' | 'slug'> & {
-      description?: string | null;
-      slug?: string;
-    };
-  };
-  '/api/v1/categories/{categoryId}': {
-    patch: Omit<Schemas['UpdateCategoryDto'], 'description'> & {
-      description?: string | null;
-    };
   };
 }
 
@@ -358,7 +347,7 @@ interface ResponseOverrides {
     get: ApiSuccess<ManagedProduct>;
     patch: ApiSuccess<ProductContent>;
   };
-  '/api/v1/products/{productId}/categories': {
+  '/api/v1/products/{productId}/catalog-category': {
     put: ApiSuccess<ManagedProduct>;
   };
   '/api/v1/products/{productId}/status': { patch: ApiSuccess<ProductContent> };

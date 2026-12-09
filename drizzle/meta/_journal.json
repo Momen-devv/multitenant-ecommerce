@@ -316,6 +316,20 @@
       "when": 1796719788360,
       "tag": "0044_store_coupons",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796798784883,
+      "tag": "0045_shared_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796802070863,
+      "tag": "0046_product_audience",
+      "breakpoints": true
     }
   ]
 }

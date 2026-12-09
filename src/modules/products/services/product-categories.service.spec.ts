@@ -24,7 +24,7 @@ describe('ProductsService Category membership', () => {
     service = new ProductsService(repository as never, subscriptions as never);
   });
 
-  it('passes initial Category memberships into atomic Product creation', async () => {
+  it('passes the shared category into atomic Product creation', async () => {
     subscriptions.findCurrentPlanEntitlementByStoreId.mockResolvedValue({
       status: 'active',
       plan: { limits: { products: 10 } },
@@ -32,13 +32,13 @@ describe('ProductsService Category membership', () => {
     repository.create.mockResolvedValue({ id: 'product-1' });
 
     await service.createProduct(
-      { name: 'Shoe', categoryIds: [categoryId] },
+      { name: 'Shoe', catalogCategoryId: 'shopify-aa-8-8' },
       store,
     );
 
     expect(repository.create).toHaveBeenCalledWith(
       store.storeId,
-      expect.objectContaining({ categoryIds: [categoryId] }),
+      expect.objectContaining({ catalogCategoryId: 'shopify-aa-8-8' }),
       10,
     );
   });

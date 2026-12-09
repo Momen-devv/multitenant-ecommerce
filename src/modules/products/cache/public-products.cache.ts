@@ -135,6 +135,7 @@ export function productListPolicy(
   categorySlug: string | undefined,
   enabled: boolean,
   requireVisibleCategory = false,
+  catalogCategory?: string,
 ): ReadCachePolicy<PublicProductPage> {
   const selected = new Set(args.fields);
   const itemSchema = z
@@ -161,6 +162,7 @@ export function productListPolicy(
       ...args,
       categorySlug: categorySlug || null,
       requireVisibleCategory,
+      ...(catalogCategory && { catalogCategory }),
     }),
     ttlSeconds: 60,
     eligible: enabled && args.cursor === null && args.search === null,

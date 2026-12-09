@@ -6,14 +6,21 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
-import { storeSearchHref } from './product-display';
+import {
+  MarketplaceSearchLayout,
+  marketplaceSearchHref,
+  readMarketplaceSearchFilters,
+} from './marketplace-search-filters';
+import { storeCatalogHref } from './product-display';
 import { ProductGrid } from './product-grid';
 import { ProductPagination } from './product-pagination';
 import { Button } from './ui/button';
 
 const MAX_SEARCH_LENGTH = 200;
 
-type SearchResponse = components['schemas']['PublicProductSearchResponseDto'];
+type SearchResponse =
+  | components['schemas']['PublicProductSearchResponseDto']
+  | components['schemas']['MarketplaceProductSearchResponseDto'];
 type SearchState =
   | { status: 'loading' }
   | { status: 'success'; page: SearchResponse }
@@ -35,10 +42,17 @@ export function SearchLoading() {
   );
 }
 
-export function ProductSearch({ storeSlug }: { storeSlug?: string }) {
+export function ProductSearch({
+  storeSlug,
+  catalogCategory,
+}: {
+  storeSlug?: string;
+  catalogCategory?: string;
+}) {
   const params = useSearchParams();
   const query = (params.get('q') ?? '').trim();
   const requestedOffset = params.get('offset') ?? '';
+  const filterParams = storeSlug ? '' : params.toString();
   const offset =
     /^\d+$/.test(requestedOffset) &&
     Number.isSafeInteger(Number(requestedOffset))
@@ -53,10 +67,18 @@ export function ProductSearch({ storeSlug }: { storeSlug?: string }) {
   } else {
     results = (
       <SearchResults
-        key={`${storeSlug ?? ''}:${offset}:${query}`}
+        key={JSON.stringify([
+          storeSlug,
+          catalogCategory,
+          offset,
+          query,
+          filterParams,
+        ])}
         query={query}
         offset={offset}
         storeSlug={storeSlug}
+        catalogCategory={catalogCategory}
+        filterParams={filterParams}
       />
     );
   }
@@ -77,10 +99,14 @@ function SearchResults({
   query,
   offset,
   storeSlug,
+  catalogCategory,
+  filterParams,
 }: {
   query: string;
   offset: number;
   storeSlug?: string;
+  catalogCategory?: string;
+  filterParams: string;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<SearchState>({ status: 'loading' });
@@ -101,13 +127,18 @@ function SearchResults({
               {
                 ...options,
                 params: { storeSlug },
+                query: { ...options.query, catalogCategory },
               },
             )
-          : await api.request(
-              '/api/v1/marketplace/products/search',
-              'get',
-              options,
-            );
+          : await api.request('/api/v1/marketplace/products/search', 'get', {
+              ...options,
+              query: {
+                ...options.query,
+                ...readMarketplaceSearchFilters(
+                  new URLSearchParams(filterParams),
+                ),
+              },
+            });
         if (!body.data) throw new Error('Missing search results');
         if (!controller.signal.aborted)
           setState({ status: 'success', page: body.data });
@@ -127,7 +158,7 @@ function SearchResults({
 
     void search();
     return () => controller.abort();
-  }, [attempt, offset, query, storeSlug]);
+  }, [attempt, catalogCategory, filterParams, offset, query, storeSlug]);
 
   if (state.status === 'loading') return <SearchLoading />;
 
@@ -160,7 +191,59 @@ function SearchResults({
   }
 
   const { items, nextOffset } = state.page;
-  const pathname = storeSlug ? storeSearchHref(storeSlug) : '/search';
+  if ('filters' in state.page) {
+    const selected = readMarketplaceSearchFilters(
+      new URLSearchParams(filterParams),
+    );
+    const filtered = Boolean(
+      selected.category ||
+      selected.values ||
+      selected.inStock ||
+      selected.minPrice !== undefined ||
+      selected.maxPrice !== undefined,
+    );
+    return (
+      <MarketplaceSearchLayout
+        query={query}
+        selected={selected}
+        facets={state.page.filters}
+        total={state.page.total}
+      >
+        {items.length > 0 ? (
+          <ProductGrid
+            products={items}
+            className="lg:grid-cols-3 xl:grid-cols-4"
+          />
+        ) : (
+          <p className="mt-6 text-sm">
+            {offset > 0 && state.page.total > 0
+              ? 'No products on this page.'
+              : filtered
+                ? 'No products match these filters. Try removing a filter.'
+                : 'No products found. Try a different search term.'}
+          </p>
+        )}
+        <ProductPagination
+          label="Search pages"
+          first={
+            offset > 0 ? marketplaceSearchHref(query, selected) : undefined
+          }
+          next={
+            nextOffset === null
+              ? undefined
+              : marketplaceSearchHref(query, selected, nextOffset)
+          }
+        />
+      </MarketplaceSearchLayout>
+    );
+  }
+  const pageHref = (offset?: number) =>
+    storeSlug
+      ? storeCatalogHref(storeSlug, { q: query, catalogCategory, offset })
+      : {
+          pathname: '/search',
+          query: { q: query, ...(offset !== undefined && { offset }) },
+        };
 
   return (
     <>
@@ -179,12 +262,8 @@ function SearchResults({
       {items.length > 0 && <ProductGrid products={items} />}
       <ProductPagination
         label="Search pages"
-        first={offset > 0 ? { pathname, query: { q: query } } : undefined}
-        next={
-          nextOffset === null
-            ? undefined
-            : { pathname, query: { q: query, offset: nextOffset } }
-        }
+        first={offset > 0 ? pageHref() : undefined}
+        next={nextOffset === null ? undefined : pageHref(nextOffset)}
       />
     </>
   );

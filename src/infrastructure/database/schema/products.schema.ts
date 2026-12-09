@@ -21,6 +21,11 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import { store } from './app.schema';
+import {
+  catalogCategories,
+  catalogOptions,
+  catalogValues,
+} from './catalog.schema';
 
 export const productStatus = pgEnum('product_status', [
   ProductStatus.DRAFT,
@@ -48,6 +53,15 @@ export const products = pgTable(
     name: varchar('name', { length: 200 }).notNull(),
     slug: varchar('slug', { length: 200 }).notNull(),
     description: text('description'),
+    catalogCategoryId: varchar('catalog_category_id', {
+      length: 80,
+    }).references(() => catalogCategories.id),
+    genderValueId: varchar('gender_value_id', { length: 80 }).references(
+      () => catalogValues.id,
+    ),
+    ageGroupValueId: varchar('age_group_value_id', { length: 80 }).references(
+      () => catalogValues.id,
+    ),
     status: productStatus('status').notNull().default(ProductStatus.DRAFT),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
@@ -60,6 +74,7 @@ export const products = pgTable(
       .defaultNow(),
   },
   (table) => [
+    index('products_catalog_category_idx').on(table.catalogCategoryId),
     unique('products_store_id_id_unique').on(table.storeId, table.id),
     uniqueIndex('products_store_slug_uidx').on(table.storeId, table.slug),
     index('products_store_status_created_id_idx').on(
@@ -201,6 +216,9 @@ export const productOptions = pgTable(
     storeId: uuid('store_id').notNull(),
     productId: uuid('product_id').notNull(),
     name: varchar('name', { length: 100 }).notNull(),
+    catalogOptionId: varchar('catalog_option_id', { length: 80 }).references(
+      () => catalogOptions.id,
+    ),
     position: integer('position').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -219,6 +237,10 @@ export const productOptions = pgTable(
       table.storeId,
       table.productId,
       table.id,
+    ),
+    uniqueIndex('product_options_catalog_option_uidx').on(
+      table.productId,
+      table.catalogOptionId,
     ),
     uniqueIndex('product_options_product_name_uidx').on(
       table.productId,
@@ -247,6 +269,9 @@ export const productOptionValues = pgTable(
     productId: uuid('product_id').notNull(),
     optionId: uuid('option_id').notNull(),
     value: varchar('value', { length: 100 }).notNull(),
+    catalogValueId: varchar('catalog_value_id', { length: 80 }).references(
+      () => catalogValues.id,
+    ),
     position: integer('position').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -271,6 +296,11 @@ export const productOptionValues = pgTable(
       table.optionId,
       table.id,
     ),
+    uniqueIndex('product_option_values_catalog_value_uidx').on(
+      table.optionId,
+      table.catalogValueId,
+    ),
+    index('product_option_values_catalog_value_idx').on(table.catalogValueId),
     uniqueIndex('product_option_values_option_value_uidx').on(
       table.optionId,
       sql`lower(${table.value})`,

@@ -7,12 +7,13 @@ import { useState, type FormEvent } from 'react';
 import { StoreCommentModeration } from '@/comments/store-comment-moderation';
 import { api, ApiError } from '@/lib/api/client';
 import type {
-  ManagedCategory,
   ManagedProduct,
   ProductContent,
   StoreProfile,
 } from '@/lib/api/contracts';
 import { storeHref } from '@/storefront/product-display';
+import { catalogCategoryPath, type SharedCatalog } from '@/lib/shared-catalog';
+import { CatalogCategorySelect } from './catalog-category-select';
 import { ProductImages } from './product-images';
 import { ProductOptions } from './product-options';
 import { ProductStatus } from './product-status';
@@ -23,7 +24,13 @@ import { Input } from './ui/input';
 
 const panel =
   'space-y-4 rounded-2xl border border-gray-200 bg-white p-5 sm:p-6';
-const categoryLimit = 20;
+
+function readAudience(fields: FormData) {
+  return {
+    genderValueId: String(fields.get('genderValueId') ?? '') || null,
+    ageGroupValueId: String(fields.get('ageGroupValueId') ?? '') || null,
+  };
+}
 
 type CatalogSection = 'options' | 'variants';
 type ProductAction =
@@ -34,71 +41,14 @@ type ProductAction =
   | 'images'
   | CatalogSection;
 
-function CategoryFields({
-  categories,
-  selected,
-}: {
-  categories: ManagedCategory[];
-  selected?: string[];
-}) {
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium text-gray-700">
-        Assign Categories
-      </legend>
-      {categories.length ? (
-        <>
-          <p className="text-sm text-gray-600">
-            Select up to {categoryLimit}. Only published Categories appear on
-            the storefront.
-          </p>
-          <div className="grid max-h-56 gap-2 overflow-y-auto rounded-lg border border-gray-200 p-3 sm:grid-cols-2">
-            {categories.map(({ id, name, status }) => (
-              <label
-                key={id}
-                className="flex items-start gap-2 text-sm text-gray-700"
-              >
-                <input
-                  type="checkbox"
-                  name="categoryIds"
-                  value={id}
-                  defaultChecked={selected?.includes(id)}
-                  className="mt-0.5 accent-brand-600"
-                />
-                <span>
-                  {name}{' '}
-                  {status === 'draft' && (
-                    <span className="text-gray-500">(draft)</span>
-                  )}
-                </span>
-              </label>
-            ))}
-          </div>
-        </>
-      ) : (
-        <p className="text-sm text-gray-600">
-          No Categories are available.{' '}
-          <Link
-            href="/manage/categories"
-            prefetch={false}
-            className="text-brand-600 hover:underline"
-          >
-            Manage Categories
-          </Link>
-        </p>
-      )}
-    </fieldset>
-  );
-}
-
 export function ProductEditor({
   product: initialProduct,
   store,
-  categories,
+  catalog,
 }: {
   product: ManagedProduct | null;
   store: StoreProfile;
-  categories: ManagedCategory[];
+  catalog: SharedCatalog;
 }) {
   const router = useRouter();
   const [product, setProduct] = useState(initialProduct);
@@ -118,7 +68,9 @@ export function ProductEditor({
   const [galleryNeedsReload, setGalleryNeedsReload] = useState(false);
   const busy = pending !== null || navigating;
   const archived = product?.status === 'archived';
-  const assignable = categories.filter(({ status }) => status !== 'archived');
+  const selectedCategory = catalog.categories.find(
+    ({ id }) => id === product?.catalogCategoryId,
+  );
   const supportsDefaultVariant = store.defaultCurrency.toLowerCase() === 'usd';
   const headers = { 'x-expected-store-id': store.id };
 
@@ -161,12 +113,12 @@ export function ProductEditor({
     });
     const fresh = body.data;
     if (fresh.storeId !== store.id)
-      throw new Error('Switch back to this Product’s Store to continue.');
-    const categoryIds = new Set(product.categories.map(({ id }) => id));
+      throw new Error("Switch back to this product's store to continue.");
     if (
       categoryVersion === product.version &&
-      fresh.categories.length === categoryIds.size &&
-      fresh.categories.every(({ id }) => categoryIds.has(id))
+      fresh.catalogCategoryId === product.catalogCategoryId &&
+      fresh.genderValueId === product.genderValueId &&
+      fresh.ageGroupValueId === product.ageGroupValueId
     ) {
       setCategoryVersion(fresh.version);
     }
@@ -293,10 +245,14 @@ export function ProductEditor({
       }
 
       const slug = String(fields.get('slug')).trim() || undefined;
-      const categoryIds = fields.getAll('categoryIds').map(String);
-      if (categoryIds.length > categoryLimit)
-        throw new Error(`Select up to ${categoryLimit} Categories.`);
-      const draft = { name, slug, description, categoryIds };
+      const catalogCategoryId = String(fields.get('catalogCategoryId'));
+      const draft = {
+        name,
+        slug,
+        description,
+        catalogCategoryId,
+        ...readAudience(fields),
+      };
       const price = String(fields.get('price') ?? '').trim();
       const stock = String(fields.get('stock') ?? '').trim();
       if (!price && stock)
@@ -333,24 +289,25 @@ export function ProductEditor({
   function saveCategories(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!product) return;
-    const categoryIds = new FormData(event.currentTarget)
-      .getAll('categoryIds')
-      .map(String);
+    const fields = new FormData(event.currentTarget);
+    const id = String(fields.get('catalogCategoryId'));
     void run('categories', async () => {
-      if (categoryIds.length > categoryLimit)
-        throw new Error(`Select up to ${categoryLimit} Categories.`);
       const { body } = await api.request(
-        '/api/v1/products/{productId}/categories',
+        '/api/v1/products/{productId}/catalog-category',
         'put',
         {
           params: { productId: product.id },
           headers,
-          body: { categoryIds, expectedVersion: categoryVersion },
+          body: {
+            id,
+            expectedVersion: categoryVersion,
+            ...readAudience(fields),
+          },
         },
       );
       setProduct(body.data);
       setCategoryVersion(body.data.version);
-      return 'Product Categories saved.';
+      return 'Product classification saved.';
     });
   }
 
@@ -397,11 +354,9 @@ export function ProductEditor({
     );
   }
 
-  const selected = product?.categories.map(({ id }) => id);
   const activeVariants =
     product?.variants.filter(({ status }) => status === 'active').length ?? 0;
   const imageCount = product?.images.length ?? 0;
-
   return (
     <div className="mt-3 space-y-6">
       <header className="flex flex-wrap items-center gap-3">
@@ -470,7 +425,7 @@ export function ProductEditor({
                   className="rounded-[10px] border border-gray-300 px-4 py-2.5 shadow-theme-xs outline-none focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20"
                 />
               </Field>
-              {!product && <CategoryFields categories={assignable} />}
+              {!product && <CatalogCategorySelect catalog={catalog} />}
               {!product && supportsDefaultVariant && (
                 <fieldset className="space-y-3 border-t border-gray-200 pt-3">
                   <legend className="text-sm font-medium text-gray-700">
@@ -507,7 +462,7 @@ export function ProductEditor({
               {!archived && (
                 <Button type="submit">
                   {pending === 'details' || navigating
-                    ? 'Saving…'
+                    ? 'Saving...'
                     : product
                       ? 'Save details'
                       : 'Create draft'}
@@ -520,12 +475,24 @@ export function ProductEditor({
               {archived ? (
                 <p className="text-sm text-gray-600">
                   Categories:{' '}
-                  {product.categories.map(({ name }) => name).join(', ') ||
-                    'None'}
+                  {selectedCategory
+                    ? catalogCategoryPath(selectedCategory, catalog.categories)
+                    : product.categories.map(({ name }) => name).join(', ') ||
+                      'None'}
                 </p>
               ) : (
                 <fieldset disabled={busy} className="space-y-4">
-                  <CategoryFields categories={assignable} selected={selected} />
+                  <CatalogCategorySelect
+                    key={`${product.catalogCategoryId}/${product.genderValueId}/${product.ageGroupValueId}`}
+                    catalog={catalog}
+                    product={product}
+                  />
+                  {!selectedCategory && product.categories.length > 0 && (
+                    <p className="text-sm text-gray-600">
+                      Previous categories:{' '}
+                      {product.categories.map(({ name }) => name).join(', ')}
+                    </p>
+                  )}
                   {message('categories')}
                   {categoryVersion !== product.version && (
                     <p className="text-sm text-gray-600">
@@ -542,12 +509,14 @@ export function ProductEditor({
                       Reload editor
                     </Button>
                   ) : null}
-                  {assignable.length > 0 && (
+                  {catalog.categories.length > 0 && (
                     <Button
                       type="submit"
                       disabled={categoryVersion !== product.version}
                     >
-                      {pending === 'categories' ? 'Saving…' : 'Save Categories'}
+                      {pending === 'categories'
+                        ? 'Saving...'
+                        : 'Save category and audience'}
                     </Button>
                   )}
                 </fieldset>
@@ -565,7 +534,7 @@ export function ProductEditor({
                   active Variant.
                 </p>
                 <p className="text-sm text-gray-600">
-                  {imageCount} {imageCount === 1 ? 'image' : 'images'} ·{' '}
+                  {imageCount} {imageCount === 1 ? 'image' : 'images'} and{' '}
                   {activeVariants} active{' '}
                   {activeVariants === 1 ? 'Variant' : 'Variants'}
                 </p>
@@ -585,7 +554,7 @@ export function ProductEditor({
                   disabled={busy || catalogNeedsReload}
                 >
                   {pending === 'status'
-                    ? 'Updating…'
+                    ? 'Updating...'
                     : product.status === 'draft'
                       ? 'Publish'
                       : 'Return to draft'}
@@ -635,6 +604,10 @@ export function ProductEditor({
             }
           />
           <ProductOptions
+            catalogOptions={catalog.options.filter(
+              ({ id, productField }) =>
+                !productField && selectedCategory?.optionIds.includes(id),
+            )}
             product={product}
             storeId={store.id}
             disabled={busy || catalogNeedsReload}
@@ -693,7 +666,7 @@ export function ProductEditor({
                   onClick={archiveProduct}
                 >
                   {pending === 'archive' || navigating
-                    ? 'Archiving…'
+                    ? 'Archiving...'
                     : 'Archive Product'}
                 </Button>
               </div>

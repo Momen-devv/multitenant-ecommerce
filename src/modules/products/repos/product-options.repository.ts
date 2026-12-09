@@ -10,11 +10,15 @@ import {
   products,
 } from '@/infrastructure/database/schema/products.schema';
 import * as schema from '@/infrastructure/database/schema/schema';
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { DrizzleQueryError } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DatabaseError } from 'pg';
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  findCatalogOption,
+  findCatalogValue,
+} from '../services/shared-catalog.service';
 import type {
   CreateProductOptionDto,
   CreateProductOptionValueDto,
@@ -40,11 +44,21 @@ export class ProductOptionsRepository {
       columns: {},
       with: {
         options: {
-          columns: { id: true, name: true, position: true },
+          columns: {
+            id: true,
+            name: true,
+            position: true,
+            catalogOptionId: true,
+          },
           orderBy: [asc(productOptions.position), asc(productOptions.id)],
           with: {
             values: {
-              columns: { id: true, value: true, position: true },
+              columns: {
+                id: true,
+                value: true,
+                position: true,
+                catalogValueId: true,
+              },
               orderBy: [
                 asc(productOptionValues.position),
                 asc(productOptionValues.id),
@@ -75,37 +89,43 @@ export class ProductOptionsRepository {
     productId: string,
     input: CreateProductOptionDto,
   ) {
-    return this.inDraftTransaction(storeId, productId, async (tx) => {
-      const [{ count }] = await tx
-        .select({ count: sql<number>`count(*)::int` })
-        .from(productOptions)
-        .where(
-          and(
-            eq(productOptions.storeId, storeId),
-            eq(productOptions.productId, productId),
-          ),
-        );
-      if (count >= MAX_PRODUCT_OPTIONS) {
-        throw new OptionGraphConflictError(
-          `A Product can have at most ${MAX_PRODUCT_OPTIONS} options.`,
-        );
-      }
-      const [option] = await tx
-        .insert(productOptions)
-        .values({
-          storeId,
-          productId,
-          name: input.name.trim(),
-          position: count,
-        })
-        .returning({
-          id: productOptions.id,
-          name: productOptions.name,
-          position: productOptions.position,
-        });
-      await this.touchProduct(tx, productId);
-      return option;
-    });
+    return this.inDraftTransaction(
+      storeId,
+      productId,
+      async (tx, categoryId) => {
+        const selection = await findCatalogOption(tx, categoryId, input.id);
+        const [{ count }] = await tx
+          .select({ count: sql<number>`count(*)::int` })
+          .from(productOptions)
+          .where(
+            and(
+              eq(productOptions.storeId, storeId),
+              eq(productOptions.productId, productId),
+            ),
+          );
+        if (count >= MAX_PRODUCT_OPTIONS) {
+          throw new OptionGraphConflictError(
+            `A Product can have at most ${MAX_PRODUCT_OPTIONS} options.`,
+          );
+        }
+        const [option] = await tx
+          .insert(productOptions)
+          .values({
+            storeId,
+            productId,
+            name: selection.name,
+            catalogOptionId: selection.id,
+            position: count,
+          })
+          .returning({
+            id: productOptions.id,
+            name: productOptions.name,
+            position: productOptions.position,
+          });
+        await this.touchProduct(tx, productId);
+        return option;
+      },
+    );
   }
 
   async updateOption(
@@ -114,22 +134,35 @@ export class ProductOptionsRepository {
     optionId: string,
     input: UpdateProductOptionDto,
   ): Promise<boolean | undefined> {
-    return this.inDraftTransaction(storeId, productId, async (tx) => {
-      const [option] = await tx
-        .update(productOptions)
-        .set({ name: input.name.trim(), updatedAt: new Date() })
-        .where(
-          and(
-            eq(productOptions.storeId, storeId),
-            eq(productOptions.productId, productId),
-            eq(productOptions.id, optionId),
-          ),
-        )
-        .returning({ id: productOptions.id });
-      if (!option) return false;
-      await this.touchProduct(tx, productId);
-      return true;
-    });
+    return this.inDraftTransaction(
+      storeId,
+      productId,
+      async (tx, categoryId) => {
+        const selection = await findCatalogOption(tx, categoryId, input.id);
+        const [option] = await tx
+          .update(productOptions)
+          .set({
+            name: selection.name,
+            catalogOptionId: selection.id,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(productOptions.storeId, storeId),
+              eq(productOptions.productId, productId),
+              eq(productOptions.id, optionId),
+              or(
+                isNull(productOptions.catalogOptionId),
+                eq(productOptions.catalogOptionId, selection.id),
+              ),
+            ),
+          )
+          .returning({ id: productOptions.id });
+        if (!option) return false;
+        await this.touchProduct(tx, productId);
+        return true;
+      },
+    );
   }
 
   async deleteOption(
@@ -197,7 +230,7 @@ export class ProductOptionsRepository {
   ) {
     return this.inDraftTransaction(storeId, productId, async (tx) => {
       const [option] = await tx
-        .select({ id: productOptions.id })
+        .select({ catalogOptionId: productOptions.catalogOptionId })
         .from(productOptions)
         .where(
           and(
@@ -208,6 +241,11 @@ export class ProductOptionsRepository {
         )
         .for('update');
       if (!option) return undefined;
+      const selection = await findCatalogValue(
+        tx,
+        option.catalogOptionId,
+        input.id,
+      );
       const [{ count }] = await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(productOptionValues)
@@ -229,7 +267,8 @@ export class ProductOptionsRepository {
           storeId,
           productId,
           optionId,
-          value: input.value.trim(),
+          value: selection.name,
+          catalogValueId: selection.id,
           position: count,
         })
         .returning({
@@ -250,9 +289,28 @@ export class ProductOptionsRepository {
     input: UpdateProductOptionValueDto,
   ): Promise<boolean | undefined> {
     return this.inDraftTransaction(storeId, productId, async (tx) => {
+      const [option] = await tx
+        .select({ catalogOptionId: productOptions.catalogOptionId })
+        .from(productOptions)
+        .where(
+          and(
+            eq(productOptions.productId, productId),
+            eq(productOptions.id, optionId),
+          ),
+        );
+      if (!option) return false;
+      const selection = await findCatalogValue(
+        tx,
+        option.catalogOptionId,
+        input.id,
+      );
       const [value] = await tx
         .update(productOptionValues)
-        .set({ value: input.value.trim(), updatedAt: new Date() })
+        .set({
+          value: selection.name,
+          catalogValueId: selection.id,
+          updatedAt: new Date(),
+        })
         .where(
           and(
             eq(productOptionValues.storeId, storeId),
@@ -387,13 +445,19 @@ export class ProductOptionsRepository {
   private async inDraftTransaction<Result>(
     storeId: string,
     productId: string,
-    operation: (tx: NodePgDatabase<typeof schema>) => Promise<Result>,
+    operation: (
+      tx: NodePgDatabase<typeof schema>,
+      categoryId: string | null,
+    ) => Promise<Result>,
   ): Promise<Result | undefined> {
     const write = async () => {
       try {
         return await this.db.transaction(async (tx) => {
           const [product] = await tx
-            .select({ id: products.id, status: products.status })
+            .select({
+              status: products.status,
+              categoryId: products.catalogCategoryId,
+            })
             .from(products)
             .where(
               and(eq(products.storeId, storeId), eq(products.id, productId)),
@@ -405,7 +469,7 @@ export class ProductOptionsRepository {
               'Options can only be changed for a draft Product.',
             );
           }
-          return operation(tx);
+          return operation(tx, product.categoryId);
         });
       } catch (error) {
         if (this.isUniqueViolation(error)) {

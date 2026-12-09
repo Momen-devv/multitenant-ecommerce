@@ -15,6 +15,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { InventoryPolicy } from '@/common/enums';
+import { Matches } from 'class-validator';
+import { catalogIdPattern } from '../shared-catalog.dto';
 import { CreateProductDto } from './create-product.dto';
 import {
   MAX_ACTIVE_PRODUCT_VARIANTS,
@@ -40,11 +42,10 @@ export class CreateProductSetupOptionValueDto {
   @Length(1, 100)
   key!: string;
 
-  @ApiProperty({ example: 'Red', minLength: 1, maxLength: 100 })
-  @Transform(trim)
+  @ApiProperty({ maxLength: 80 })
   @IsString()
-  @Length(1, 100)
-  value!: string;
+  @Matches(catalogIdPattern)
+  catalogValueId!: string;
 }
 
 export class CreateProductSetupOptionDto {
@@ -59,11 +60,10 @@ export class CreateProductSetupOptionDto {
   @Length(1, 100)
   key!: string;
 
-  @ApiProperty({ example: 'Color', minLength: 1, maxLength: 100 })
-  @Transform(trim)
+  @ApiProperty({ maxLength: 80 })
   @IsString()
-  @Length(1, 100)
-  name!: string;
+  @Matches(catalogIdPattern)
+  catalogOptionId!: string;
 
   @ApiProperty({
     type: () => [CreateProductSetupOptionValueDto],

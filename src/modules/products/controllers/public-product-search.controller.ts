@@ -8,8 +8,14 @@ import {
   ResponseMessage,
 } from '@/common/decorators';
 import { ParseSlugPipe } from '@/common/pipes/parse-slug.pipe';
-import { PublicProductSearchQueryDto } from '../dto/request/public-product-search-query.dto';
-import { PublicProductSearchResponseDto } from '../dto/response/product-search-response.dto';
+import {
+  MarketplaceProductSearchQueryDto,
+  StorefrontProductSearchQueryDto,
+} from '../dto/request/public-product-search-query.dto';
+import {
+  MarketplaceProductSearchResponseDto,
+  PublicProductSearchResponseDto,
+} from '../dto/response/product-search-response.dto';
 import { PublicProductSearchService } from '../services/public-product-search.service';
 
 @ApiTags('Public Products')
@@ -38,7 +44,7 @@ export class PublicProductSearchController {
   @ResponseMessage('Product search completed')
   storefront(
     @Param('storeSlug', ParseSlugPipe) storeSlug: string,
-    @Query() query: PublicProductSearchQueryDto,
+    @Query() query: StorefrontProductSearchQueryDto,
   ) {
     return this.search.storefront(storeSlug, query);
   }
@@ -47,7 +53,7 @@ export class PublicProductSearchController {
   @ApiOperation({ summary: 'Search published Products across active Stores' })
   @ApiSuccessResponse({
     description: 'Matching Products',
-    model: PublicProductSearchResponseDto,
+    model: MarketplaceProductSearchResponseDto,
   })
   @ApiErrorResponse(HttpStatus.BAD_REQUEST, 'Invalid search query')
   @ApiErrorResponse(
@@ -55,7 +61,7 @@ export class PublicProductSearchController {
     'Product search is temporarily unavailable',
   )
   @ResponseMessage('Product search completed')
-  marketplace(@Query() query: PublicProductSearchQueryDto) {
+  marketplace(@Query() query: MarketplaceProductSearchQueryDto) {
     return this.search.marketplace(query);
   }
 }

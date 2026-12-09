@@ -1,49 +1,55 @@
-import type { FormEvent, ReactNode } from 'react';
+﻿import { useId, type FormEvent, type ReactNode } from 'react';
 import { api } from '@/lib/api/client';
 import type { ManagedProduct } from '@/lib/api/contracts';
+import type { CatalogChoice, CatalogOption } from '@/lib/shared-catalog';
 import { Button } from './ui/button';
 import { Field, FieldLabel } from './ui/field';
-import { Input } from './ui/input';
 
 const maxOptions = 3;
 const maxValues = 10;
 
-function TextForm({
+function ChoiceForm({
   label,
-  initialValue,
+  choices,
   button,
   save,
-  children,
 }: {
   label: string;
-  initialValue?: string;
+  choices: CatalogChoice[];
   button: string;
-  save: (value: string) => Promise<boolean>;
-  children?: ReactNode;
+  save: (id: string) => Promise<boolean>;
 }) {
+  const controlId = useId();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const value = String(new FormData(form).get('text')).trim();
-    if ((await save(value)) && initialValue === undefined) form.reset();
+    const id = String(new FormData(form).get('choice'));
+    if (id && (await save(id))) form.reset();
   }
-
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-      <Field className="min-w-36 flex-1">
+      <Field controlId={controlId} className="min-w-36 flex-1">
         <FieldLabel>{label}</FieldLabel>
-        <Input
-          name="text"
+        <select
+          id={controlId}
+          name="choice"
           required
-          pattern={'.*\\S.*'}
-          maxLength={100}
-          defaultValue={initialValue}
-        />
+          defaultValue=""
+          className="rounded-lg border border-gray-300 bg-white p-2 text-sm"
+        >
+          <option value="" disabled>
+            Choose an entry
+          </option>
+          {choices.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
       </Field>
       <Button type="submit" variant="outline">
         {button}
       </Button>
-      {children}
     </form>
   );
 }
@@ -55,12 +61,14 @@ export type SaveCatalogChange = (
 
 export function ProductOptions({
   product,
+  catalogOptions,
   storeId,
   disabled,
   save,
   feedback,
 }: {
   product: ManagedProduct;
+  catalogOptions: CatalogOption[];
   storeId: string;
   disabled: boolean;
   save: SaveCatalogChange;
@@ -72,6 +80,9 @@ export function ProductOptions({
     variants.flatMap(({ optionValues }) =>
       optionValues.map(({ optionValueId }) => optionValueId),
     ),
+  );
+  const availableOptions = catalogOptions.filter(
+    ({ id }) => !options.some((option) => option.catalogOptionId === id),
   );
   const headers = { 'x-expected-store-id': storeId };
   const productParams = { productId: product.id };
@@ -86,17 +97,19 @@ export function ProductOptions({
         Options
       </h2>
       <p className="text-sm text-gray-600">
-        {options.length} of {maxOptions} options · Up to {maxValues} values per
-        option
-      </p>
-      <p className="text-sm text-gray-600">
         {draft
-          ? 'Use unique names and values. Remove Variant assignments before deleting their options or values.'
-          : 'Options and value order can be changed while the Product is a draft.'}
+          ? `${options.length} of ${maxOptions} options. Select up to ${maxValues} values per option.`
+          : 'Return the product to draft to change its options.'}
       </p>
       <fieldset disabled={disabled} className="space-y-4">
-        {options.map(({ id: optionId, name, values }) => {
+        {options.map(({ id: optionId, name, catalogOptionId, values }) => {
           const params = { ...productParams, optionId };
+          const catalogOption = catalogOptions.find(
+            ({ id }) => id === catalogOptionId,
+          );
+          const unusedValues = (catalogOption?.values ?? []).filter(
+            ({ id }) => !values.some((value) => value.catalogValueId === id),
+          );
 
           function moveValue(index: number, offset: number) {
             const valueIds = values.map(({ id }) => id);
@@ -132,136 +145,152 @@ export function ProductOptions({
                 </p>
               ) : (
                 <>
-                  <TextForm
-                    key={name}
-                    label="Option name"
-                    initialValue={name}
-                    button="Rename option"
-                    save={(name) =>
-                      save(
-                        () =>
-                          api.request(
-                            '/api/v1/products/{productId}/options/{optionId}',
-                            'patch',
-                            {
-                              params,
-                              headers,
-                              body: { name },
-                            },
-                          ),
-                        'Option renamed.',
-                      )
-                    }
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={values.some(({ id }) => assigned.has(id))}
-                      onClick={() => {
-                        if (
-                          !window.confirm(
-                            `Delete the “${name}” option and its values?`,
-                          )
-                        )
-                          return;
-                        void save(
+                  {!catalogOptionId && availableOptions.length > 0 && (
+                    <ChoiceForm
+                      label="Match this option to the catalog"
+                      choices={availableOptions}
+                      button="Link option"
+                      save={(id) =>
+                        save(
                           () =>
                             api.request(
                               '/api/v1/products/{productId}/options/{optionId}',
-                              'delete',
+                              'patch',
                               {
                                 params,
                                 headers,
+                                body: { id },
                               },
                             ),
-                          'Option deleted.',
-                        );
-                      }}
-                    >
-                      Delete option
-                    </Button>
-                  </TextForm>
-                  <ol className="space-y-3">
-                    {values.map(({ id: valueId, value }, index) => {
-                      const valueParams = { ...params, valueId };
-                      return (
-                        <li key={valueId}>
-                          <TextForm
-                            key={value}
-                            label={`${name} value ${index + 1}`}
-                            initialValue={value}
-                            button="Rename value"
-                            save={(value) =>
-                              save(
-                                () =>
-                                  api.request(
-                                    '/api/v1/products/{productId}/options/{optionId}/values/{valueId}',
-                                    'patch',
-                                    {
-                                      params: valueParams,
-                                      headers,
-                                      body: { value },
-                                    },
-                                  ),
-                                'Value renamed.',
-                              )
-                            }
-                          >
-                            <Button
-                              type="button"
-                              variant="outline"
-                              aria-label={`Move ${value} up`}
-                              disabled={index === 0}
-                              onClick={() => moveValue(index, -1)}
-                            >
-                              ↑
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              aria-label={`Move ${value} down`}
-                              disabled={index === values.length - 1}
-                              onClick={() => moveValue(index, 1)}
-                            >
-                              ↓
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              disabled={assigned.has(valueId)}
-                              onClick={() => {
-                                if (
-                                  !window.confirm(
-                                    `Delete the “${value}” value?`,
-                                  )
-                                )
-                                  return;
-                                void save(
-                                  () =>
-                                    api.request(
-                                      '/api/v1/products/{productId}/options/{optionId}/values/{valueId}',
-                                      'delete',
-                                      {
-                                        params: valueParams,
-                                        headers,
-                                      },
-                                    ),
-                                  'Value deleted.',
-                                );
-                              }}
-                            >
-                              Delete value
-                            </Button>
-                          </TextForm>
-                        </li>
+                          'Option linked.',
+                        )
+                      }
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={values.some(({ id }) => assigned.has(id))}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          `Remove the "${name}" option and its values from this product?`,
+                        )
+                      )
+                        return;
+                      void save(
+                        () =>
+                          api.request(
+                            '/api/v1/products/{productId}/options/{optionId}',
+                            'delete',
+                            {
+                              params,
+                              headers,
+                            },
+                          ),
+                        'Option removed.',
                       );
-                    })}
+                    }}
+                  >
+                    Remove option
+                  </Button>
+                  <ol className="space-y-3">
+                    {values.map(
+                      ({ id: valueId, value, catalogValueId }, index) => {
+                        const valueParams = { ...params, valueId };
+                        return (
+                          <li
+                            key={valueId}
+                            className="space-y-2 border-t border-gray-200 pt-3"
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="mr-auto text-sm">
+                                {value}
+                                {!catalogValueId && ' (legacy)'}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                aria-label={`Move ${value} up`}
+                                disabled={index === 0}
+                                onClick={() => moveValue(index, -1)}
+                              >
+                                ↑
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                aria-label={`Move ${value} down`}
+                                disabled={index === values.length - 1}
+                                onClick={() => moveValue(index, 1)}
+                              >
+                                ↓
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                disabled={assigned.has(valueId)}
+                                onClick={() => {
+                                  if (
+                                    !window.confirm(
+                                      `Remove "${value}" from this product?`,
+                                    )
+                                  )
+                                    return;
+                                  void save(
+                                    () =>
+                                      api.request(
+                                        '/api/v1/products/{productId}/options/{optionId}/values/{valueId}',
+                                        'delete',
+                                        {
+                                          params: valueParams,
+                                          headers,
+                                        },
+                                      ),
+                                    'Value removed.',
+                                  );
+                                }}
+                              >
+                                Remove value
+                              </Button>
+                            </div>
+                            {unusedValues.length > 0 && (
+                              <ChoiceForm
+                                label={
+                                  catalogValueId
+                                    ? `Replace ${value}`
+                                    : `Match ${value} to the catalog`
+                                }
+                                choices={unusedValues}
+                                button="Select value"
+                                save={(id) =>
+                                  save(
+                                    () =>
+                                      api.request(
+                                        '/api/v1/products/{productId}/options/{optionId}/values/{valueId}',
+                                        'patch',
+                                        {
+                                          params: valueParams,
+                                          headers,
+                                          body: { id },
+                                        },
+                                      ),
+                                    'Value selected.',
+                                  )
+                                }
+                              />
+                            )}
+                          </li>
+                        );
+                      },
+                    )}
                   </ol>
-                  {values.length < maxValues && (
-                    <TextForm
-                      label={`New ${name} value`}
+                  {values.length < maxValues && unusedValues.length > 0 && (
+                    <ChoiceForm
+                      label={`Available ${name} values`}
+                      choices={unusedValues}
                       button="Add value"
-                      save={(value) =>
+                      save={(id) =>
                         save(
                           () =>
                             api.request(
@@ -270,7 +299,7 @@ export function ProductOptions({
                               {
                                 params,
                                 headers,
-                                body: { value },
+                                body: { id },
                               },
                             ),
                           'Value added.',
@@ -283,25 +312,36 @@ export function ProductOptions({
             </div>
           );
         })}
-        {!options.length && (
-          <p className="text-sm text-gray-600">This Product has no options.</p>
-        )}
-        {draft && options.length < maxOptions && (
-          <TextForm
-            label="New option name"
-            button="Add option"
-            save={(name) =>
-              save(
-                () =>
-                  api.request('/api/v1/products/{productId}/options', 'post', {
-                    params: productParams,
-                    headers,
-                    body: { name },
-                  }),
-                'Option added.',
-              )
-            }
-          />
+        {draft &&
+          options.length < maxOptions &&
+          availableOptions.length > 0 && (
+            <ChoiceForm
+              label="Available options"
+              choices={availableOptions}
+              button="Add option"
+              save={(id) =>
+                save(
+                  () =>
+                    api.request(
+                      '/api/v1/products/{productId}/options',
+                      'post',
+                      {
+                        params: productParams,
+                        headers,
+                        body: { id },
+                      },
+                    ),
+                  'Option added.',
+                )
+              }
+            />
+          )}
+        {!options.length && !availableOptions.length && (
+          <p className="text-sm text-gray-600">
+            {product.catalogCategoryId
+              ? 'This category has no variant options.'
+              : 'Select a catalog category to see available options.'}
+          </p>
         )}
       </fieldset>
       {feedback}

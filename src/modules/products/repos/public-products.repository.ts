@@ -27,6 +27,8 @@ import { publicProductQuery } from '../queries/public-product.query';
 import { findCategorySummariesByProduct } from '@/modules/categories/repos/category-membership.reader';
 import type { PublicProductAggregate } from '../cache/public-products.cache';
 import type { PublicProductResponseDto } from '../dto/response/product-response.dto';
+import type { StorefrontCatalogCategoryDto } from '../dto/shared-catalog.dto';
+import { sharedCategoryDescendants } from './shared-category-filter';
 
 type PublicProductDetail = Omit<PublicProductResponseDto, 'storeId'>;
 
@@ -50,12 +52,42 @@ export class PublicProductsRepository {
     @Inject(DATABASE) private readonly db: NodePgDatabase<typeof schema>,
   ) {}
 
+  async listCatalogCategories(storeId: string, storeSlug: string) {
+    const { rows } = await this.db.execute<
+      Pick<StorefrontCatalogCategoryDto, 'id' | 'name' | 'slug' | 'parentId'>
+    >(sql`
+      with recursive used_categories as (
+        select c.id, c.name, c.slug, c.parent_id
+        from catalog_categories c
+        where exists (
+          select 1
+          from products p
+          join "store" s on s.id = p.store_id
+          where p.catalog_category_id = c.id
+            and p.store_id = ${storeId}
+            and p.status = ${ProductStatus.PUBLISHED}
+            and s.slug = ${storeSlug}
+            and s.status = ${StoreStatus.ACTIVE}
+        )
+        union
+        select parent.id, parent.name, parent.slug, parent.parent_id
+        from catalog_categories parent
+        join used_categories child on child.parent_id = parent.id
+      )
+      select id, name, slug, parent_id as "parentId"
+      from used_categories
+      order by name, id
+    `);
+    return rows;
+  }
+
   async findPublishedPage(
     storeSlug: string,
     input: ApiListQueryInput,
     categorySlug?: string,
     expectedStoreId?: string,
     requireVisibleCategory = false,
+    catalogCategory?: string,
   ) {
     return this.db.transaction(
       async (tx) => {
@@ -135,6 +167,12 @@ export class PublicProductsRepository {
             eq(products.storeId, activeStore.id),
             eq(products.status, ProductStatus.PUBLISHED),
             categoryCondition,
+            catalogCategory
+              ? inArray(
+                  products.catalogCategoryId,
+                  sharedCategoryDescendants(catalogCategory),
+                )
+              : undefined,
             query.where,
           ),
           orderBy: query.orderBy,
@@ -168,9 +206,29 @@ export class PublicProductsRepository {
     );
   }
 
+  async findCatalogSearchIds(ids: string[], storeId: string, category: string) {
+    if (!ids.length) return [];
+    const matches = await this.db
+      .select({ id: products.id })
+      .from(products)
+      .where(
+        and(
+          inArray(products.id, ids),
+          eq(products.storeId, storeId),
+          eq(products.status, ProductStatus.PUBLISHED),
+          inArray(
+            products.catalogCategoryId,
+            sharedCategoryDescendants(category),
+          ),
+        ),
+      );
+    const matchingIds = new Set(matches.map(({ id }) => id));
+    return ids.filter((id) => matchingIds.has(id));
+  }
+
   async findPublishedSearchCards(
     ids: string[],
-    scope?: { id: string; slug: string },
+    scope?: { id: string; slug: string; catalogCategory?: string },
   ) {
     if (!ids.length) return [];
     return this.db.transaction(
@@ -204,6 +262,12 @@ export class PublicProductsRepository {
             inArray(products.id, ids),
             eq(products.status, ProductStatus.PUBLISHED),
             scope ? eq(products.storeId, scope.id) : undefined,
+            scope?.catalogCategory
+              ? inArray(
+                  products.catalogCategoryId,
+                  sharedCategoryDescendants(scope.catalogCategory),
+                )
+              : undefined,
             exists(activeStores),
           ),
         });

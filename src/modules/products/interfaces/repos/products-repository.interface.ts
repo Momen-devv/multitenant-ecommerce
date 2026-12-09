@@ -10,19 +10,22 @@ import type {
   Store,
 } from '@/infrastructure/database/schema/schema.types';
 import { InventoryPolicy, ProductStatus } from '@/common/enums';
+import type { ProductAudience } from '../../domain/product-audience';
 
 export type CreateProductInput = Pick<
   Product,
   'name' | 'slug' | 'description'
-> & {
-  categoryIds: string[];
-};
+> &
+  ProductAudience & {
+    categoryIds: string[];
+    catalogCategoryId?: string;
+  };
 export type UpdateProductInput = Partial<Pick<Product, 'name' | 'description'>>;
 export type CreateProductSetupInput = CreateProductInput & {
   options: Array<{
     clientKey: string;
-    name: string;
-    values: Array<{ clientKey: string; value: string }>;
+    catalogOptionId: string;
+    values: Array<{ clientKey: string; catalogValueId: string }>;
   }>;
   variants: Array<{
     optionValueClientKeys: string[];
@@ -44,6 +47,9 @@ export type ProductAggregate = Pick<
   | 'name'
   | 'slug'
   | 'description'
+  | 'catalogCategoryId'
+  | 'genderValueId'
+  | 'ageGroupValueId'
   | 'status'
   | 'publishedAt'
   | 'archivedAt'
@@ -68,8 +74,10 @@ export type ProductAggregate = Pick<
     >
   >;
   options: Array<
-    Pick<ProductOption, 'id' | 'name' | 'position'> & {
-      values: Array<Pick<ProductOptionValue, 'id' | 'value' | 'position'>>;
+    Pick<ProductOption, 'id' | 'name' | 'position' | 'catalogOptionId'> & {
+      values: Array<
+        Pick<ProductOptionValue, 'id' | 'value' | 'position' | 'catalogValueId'>
+      >;
     }
   >;
   variants: Array<
@@ -130,6 +138,13 @@ export interface IProductsRepository {
     productId: string,
     status: ProductStatusTransition,
   ): Promise<Product | undefined>;
+  selectCatalogCategory(
+    storeId: string,
+    productId: string,
+    categoryId: string,
+    expectedVersion: number,
+    audience?: ProductAudience,
+  ): Promise<ProductAggregate | undefined>;
   replaceCategories(
     storeId: string,
     productId: string,

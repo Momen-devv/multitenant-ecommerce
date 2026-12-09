@@ -22,6 +22,7 @@ export const dashboardLinks = [
   { name: 'Platform users', href: '/admin/users' },
   { name: 'Platform stores', href: '/admin/stores' },
   { name: 'Platform plans', href: '/admin/plans' },
+  { name: 'Platform catalog', href: '/admin/catalog' },
   { name: 'Platform assistant', href: '/admin/assistant' },
 ] as const;
 

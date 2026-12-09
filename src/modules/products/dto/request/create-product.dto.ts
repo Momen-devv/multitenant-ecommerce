@@ -1,19 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  ArrayUnique,
-  IsArray,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Length,
-  Matches,
-} from 'class-validator';
-import { MAX_CATEGORIES_PER_PRODUCT } from '@/modules/products/domain/product-catalog-limits';
+import { IsOptional, IsString, Length, Matches } from 'class-validator';
+import { catalogIdPattern, ProductAudienceDto } from '../shared-catalog.dto';
 import { trimStringOrNull, trimStringValue } from '@/common/utils';
 
-export class CreateProductDto {
+export class CreateProductDto extends ProductAudienceDto {
   @ApiProperty({ example: 'Classic T-shirt', minLength: 1, maxLength: 200 })
   @Transform(trimStringValue)
   @IsString()
@@ -42,16 +33,8 @@ export class CreateProductDto {
   @Length(1, 50000)
   description?: string | null;
 
-  @ApiProperty({
-    required: false,
-    type: () => [String],
-    format: 'uuid',
-    maxItems: MAX_CATEGORIES_PER_PRODUCT,
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(MAX_CATEGORIES_PER_PRODUCT)
-  @ArrayUnique()
-  @IsUUID('all', { each: true })
-  categoryIds?: string[];
+  @ApiProperty({ maxLength: 80 })
+  @IsString()
+  @Matches(catalogIdPattern)
+  catalogCategoryId!: string;
 }

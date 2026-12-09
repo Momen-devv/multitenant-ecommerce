@@ -39,6 +39,7 @@ export function DashboardShell({
     '/admin/users': access.isSuperAdmin,
     '/admin/stores': access.isSuperAdmin,
     '/admin/plans': access.isSuperAdmin,
+    '/admin/catalog': access.isSuperAdmin,
     '/admin/assistant': access.isSuperAdmin,
   };
 

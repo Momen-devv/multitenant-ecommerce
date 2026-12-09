@@ -36,8 +36,29 @@ export class PublicProductsService implements PublicProductListReader {
     storeSlug: string,
     query: ApiListQueryInput,
     categorySlug?: string,
+    catalogCategory?: string,
   ) {
-    return this.readPublishedPage(storeSlug, query, categorySlug, false);
+    return this.readPublishedPage(
+      storeSlug,
+      query,
+      categorySlug,
+      false,
+      catalogCategory,
+    );
+  }
+
+  async listCatalogCategories(storeSlug: string) {
+    const activeStore = await this.cache.load('product-list', () =>
+      this.storefrontContext.findActive(storeSlug),
+    );
+    if (!activeStore) throw new NotFoundException('Store not found');
+    const items = await this.cache.load('product-list', () =>
+      this.publicProductsRepository.listCatalogCategories(
+        activeStore.id,
+        storeSlug,
+      ),
+    );
+    return { items };
   }
 
   async listCategoryProducts(
@@ -53,6 +74,7 @@ export class PublicProductsService implements PublicProductListReader {
     query: ApiListQueryInput,
     categorySlug: string | undefined,
     requireVisibleCategory: boolean,
+    catalogCategory?: string,
   ) {
     const missingMessage = requireVisibleCategory
       ? 'Published Category not found'
@@ -71,6 +93,7 @@ export class PublicProductsService implements PublicProductListReader {
         categorySlug,
         activeStore.id,
         requireVisibleCategory,
+        catalogCategory,
       );
       if (!page) throw new NotFoundException(missingMessage);
       return page;
@@ -100,6 +123,7 @@ export class PublicProductsService implements PublicProductListReader {
           ? this.cacheConfig.categoryProductsEnabled
           : this.cacheConfig.productListsEnabled,
         requireVisibleCategory,
+        catalogCategory,
       ),
       load,
       deadline,

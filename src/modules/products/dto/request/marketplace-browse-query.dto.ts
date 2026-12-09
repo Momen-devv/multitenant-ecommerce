@@ -7,6 +7,7 @@ import {
   Matches,
   Max,
   MaxLength,
+  IsString,
   Min,
 } from 'class-validator';
 
@@ -41,4 +42,15 @@ export class MarketplaceProductsQueryDto extends MarketplaceBrowseQueryDto {
   @MaxLength(200)
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   category?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Comma-separated catalog value IDs. Every value must match the same active variant.',
+    maxLength: 242,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(242)
+  @Matches(/^[a-z0-9-]{1,80}(,[a-z0-9-]{1,80}){0,2}$/)
+  values?: string;
 }

@@ -58,7 +58,7 @@ export class ProductOptionsController {
   }
 
   @OrgRoles([OrganizationRole.OWNER])
-  @ApiOperation({ summary: 'Add an option to a draft Product' })
+  @ApiOperation({ summary: 'Select a catalog option for a draft Product' })
   @ApiErrorResponse(
     HttpStatus.CONFLICT,
     'Product is not draft or name conflicts',
@@ -74,7 +74,7 @@ export class ProductOptionsController {
   }
 
   @OrgRoles([OrganizationRole.OWNER])
-  @ApiOperation({ summary: 'Rename an option on a draft Product' })
+  @ApiOperation({ summary: 'Link a legacy option on a draft Product' })
   @ApiErrorResponse(
     HttpStatus.CONFLICT,
     'Product is not draft or name conflicts',
@@ -114,7 +114,7 @@ export class ProductOptionsController {
   }
 
   @OrgRoles([OrganizationRole.OWNER])
-  @ApiOperation({ summary: 'Add a value to an option on a draft Product' })
+  @ApiOperation({ summary: 'Select a catalog value for a draft Product' })
   @ApiErrorResponse(
     HttpStatus.CONFLICT,
     'Product is not draft or value conflicts',
@@ -159,7 +159,9 @@ export class ProductOptionsController {
   }
 
   @OrgRoles([OrganizationRole.OWNER])
-  @ApiOperation({ summary: 'Rename an option value on a draft Product' })
+  @ApiOperation({
+    summary: 'Replace a selected option value on a draft Product',
+  })
   @ApiErrorResponse(
     HttpStatus.CONFLICT,
     'Product is not draft or value conflicts',

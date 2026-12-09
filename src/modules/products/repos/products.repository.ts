@@ -41,6 +41,13 @@ import type {
   ProductStatusTransition,
   UpdateProductInput,
 } from '../interfaces/repos';
+import {
+  assertCatalogLeaf,
+  findCatalogOption,
+  findCatalogValue,
+  resolveProductAudience,
+} from '../services/shared-catalog.service';
+import type { ProductAudience } from '../domain/product-audience';
 import { ownerProductQuery } from '../queries/owner-product.query';
 import {
   deriveVariantPresentation,
@@ -69,6 +76,8 @@ export class ProductsRepository implements IProductsRepository {
       try {
         const product = await this.db.transaction(async (tx) => {
           await this.assertProductLimit(tx, storeId, productLimit);
+          if (input.catalogCategoryId)
+            await assertCatalogLeaf(tx, input.catalogCategoryId);
           await this.assertAssignableCategories(tx, storeId, input.categoryIds);
           const product = await this.insertProduct(tx, storeId, input);
           await this.insertCategoryMemberships(
@@ -103,6 +112,8 @@ export class ProductsRepository implements IProductsRepository {
         return await this.db.transaction(async (tx) => {
           await this.assertProductLimit(tx, storeId, productLimit);
           this.assertSetupInput(input);
+          if (input.catalogCategoryId)
+            await assertCatalogLeaf(tx, input.catalogCategoryId);
           await this.assertAssignableCategories(tx, storeId, input.categoryIds);
           const product = await this.insertProduct(tx, storeId, input);
           await this.insertCategoryMemberships(
@@ -123,25 +134,37 @@ export class ProductsRepository implements IProductsRepository {
             }
           >();
           for (const [optionPosition, optionInput] of input.options.entries()) {
+            const selection = await findCatalogOption(
+              tx,
+              input.catalogCategoryId,
+              optionInput.catalogOptionId,
+            );
             const [option] = await tx
               .insert(productOptions)
               .values({
                 storeId,
                 productId: product.id,
-                name: optionInput.name,
+                name: selection.name,
+                catalogOptionId: selection.id,
                 position: optionPosition,
               })
               .returning({ id: productOptions.id });
             optionClientKeys.add(optionInput.clientKey);
 
+            const choices = await Promise.all(
+              optionInput.values.map((value) =>
+                findCatalogValue(tx, selection.id, value.catalogValueId),
+              ),
+            );
             const values = await tx
               .insert(productOptionValues)
               .values(
-                optionInput.values.map((valueInput, position) => ({
+                choices.map((value, position) => ({
                   storeId,
                   productId: product.id,
                   optionId: option.id,
-                  value: valueInput.value,
+                  value: value.name,
+                  catalogValueId: value.id,
                   position,
                 })),
               )
@@ -261,6 +284,9 @@ export class ProductsRepository implements IProductsRepository {
         name: true,
         slug: true,
         description: true,
+        catalogCategoryId: true,
+        genderValueId: true,
+        ageGroupValueId: true,
         status: true,
         publishedAt: true,
         archivedAt: true,
@@ -289,11 +315,21 @@ export class ProductsRepository implements IProductsRepository {
           orderBy: [asc(productImages.position), asc(productImages.id)],
         },
         options: {
-          columns: { id: true, name: true, position: true },
+          columns: {
+            id: true,
+            name: true,
+            position: true,
+            catalogOptionId: true,
+          },
           orderBy: [asc(productOptions.position), asc(productOptions.id)],
           with: {
             values: {
-              columns: { id: true, value: true, position: true },
+              columns: {
+                id: true,
+                value: true,
+                position: true,
+                catalogValueId: true,
+              },
               orderBy: [
                 asc(productOptionValues.position),
                 asc(productOptionValues.id),
@@ -363,6 +399,67 @@ export class ProductsRepository implements IProductsRepository {
     return query.createPage(rows, (item) => ({
       categories: categoryRows.get(item.id) ?? [],
     }));
+  }
+
+  async selectCatalogCategory(
+    storeId: string,
+    productId: string,
+    categoryId: string,
+    expectedVersion: number,
+    audience: ProductAudience = {},
+  ) {
+    const write = () =>
+      this.db.transaction(async (tx) => {
+        const [product] = await tx
+          .select()
+          .from(products)
+          .where(and(eq(products.storeId, storeId), eq(products.id, productId)))
+          .for('update');
+        if (!product) return undefined;
+        if (
+          product.version !== expectedVersion ||
+          product.status === ProductStatus.ARCHIVED
+        ) {
+          throw new ProductLifecycleConflictError(
+            'Reload the Product before changing its category.',
+          );
+        }
+        const [lockedStore] = await tx
+          .select({ status: store.status })
+          .from(store)
+          .where(eq(store.id, storeId))
+          .for('update');
+        if (lockedStore?.status !== StoreStatus.ACTIVE)
+          throw new StoreLifecycleConflictError(
+            'The Store is no longer active and cannot be modified.',
+          );
+        await assertCatalogLeaf(tx, categoryId);
+        const options = await tx
+          .select({ id: productOptions.catalogOptionId })
+          .from(productOptions)
+          .where(eq(productOptions.productId, productId));
+        for (const { id } of options) {
+          if (id) await findCatalogOption(tx, categoryId, id);
+        }
+        await tx
+          .update(products)
+          .set({
+            catalogCategoryId: categoryId,
+            ...(await resolveProductAudience(
+              tx,
+              categoryId,
+              audience,
+              product,
+            )),
+            version: sql`${products.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(products.id, productId));
+        return this.findOneWith(tx, storeId, productId);
+      });
+    return this.catalogCache
+      ? this.catalogCache.commit(storeId, productId, write)
+      : write();
   }
 
   async replaceCategories(
@@ -798,26 +895,26 @@ export class ProductsRepository implements IProductsRepository {
       }
       if (
         optionKeys.has(option.clientKey) ||
-        optionNames.has(option.name.toLowerCase())
+        optionNames.has(option.catalogOptionId)
       ) {
         throw new ProductLifecycleConflictError(
           'Product option keys and names must be unique.',
         );
       }
       optionKeys.add(option.clientKey);
-      optionNames.add(option.name.toLowerCase());
+      optionNames.add(option.catalogOptionId);
       const values = new Set<string>();
       for (const value of option.values) {
         if (
           valueKeys.has(value.clientKey) ||
-          values.has(value.value.toLowerCase())
+          values.has(value.catalogValueId)
         ) {
           throw new ProductLifecycleConflictError(
             'Product option value keys and values must be unique.',
           );
         }
         valueKeys.add(value.clientKey);
-        values.add(value.value.toLowerCase());
+        values.add(value.catalogValueId);
       }
     }
 
@@ -880,6 +977,8 @@ export class ProductsRepository implements IProductsRepository {
         name: input.name,
         slug: input.slug,
         description: input.description,
+        catalogCategoryId: input.catalogCategoryId,
+        ...(await resolveProductAudience(tx, input.catalogCategoryId, input)),
       })
       .returning();
     return product;

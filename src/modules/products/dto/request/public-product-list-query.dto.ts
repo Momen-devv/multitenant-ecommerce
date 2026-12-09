@@ -17,4 +17,15 @@ export class PublicProductListQueryDto extends ApiListQueryDto {
   @Length(1, 200)
   @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/)
   category?: string;
+
+  @ApiPropertyOptional({
+    description: 'Shared category slug, including descendant categories',
+    maxLength: 200,
+  })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @Length(1, 200)
+  @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  catalogCategory?: string;
 }

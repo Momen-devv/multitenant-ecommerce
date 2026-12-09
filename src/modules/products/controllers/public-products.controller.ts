@@ -20,11 +20,12 @@ import {
   PublicProductListResponseDto,
   PublicProductResponseDto,
 } from '../dto';
+import { StorefrontCatalogCategoriesDto } from '../dto/shared-catalog.dto';
 import { PublicProductsService } from '../services/public-products.service';
 
 @ApiTags('Public Products')
 @AllowAnonymous()
-@Controller('stores/:storeSlug/products')
+@Controller('stores/:storeSlug')
 export class PublicProductsController {
   constructor(private readonly publicProductsService: PublicProductsService) {}
 
@@ -44,17 +45,34 @@ export class PublicProductsController {
   @Throttle({ default: { limit: 60, ttl: seconds(60) } })
   @ResponseMessage('Published Products retrieved successfully')
   @HttpCode(HttpStatus.OK)
-  @Get()
+  @Get('products')
   listPublishedProducts(
     @Param('storeSlug', ParseSlugPipe) storeSlug: string,
     @Query() query: PublicProductListQueryDto,
   ) {
-    const { category, ...listQuery } = query;
+    const { category, catalogCategory, ...listQuery } = query;
     return this.publicProductsService.listPublishedProducts(
       storeSlug,
       listQuery,
       category,
+      catalogCategory,
     );
+  }
+
+  @Get('catalog/categories')
+  @ApiOperation({
+    summary: 'List shared categories used by published Store Products',
+  })
+  @ApiParam({ name: 'storeSlug', example: 'acme-store' })
+  @ApiSuccessResponse({
+    description: 'Published Store Product categories and their ancestors',
+    model: StorefrontCatalogCategoriesDto,
+  })
+  @ApiErrorResponse(HttpStatus.NOT_FOUND, 'Store not found')
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @ResponseMessage('Store catalog categories retrieved successfully')
+  listCatalogCategories(@Param('storeSlug', ParseSlugPipe) storeSlug: string) {
+    return this.publicProductsService.listCatalogCategories(storeSlug);
   }
 
   @ApiOperation({
@@ -74,7 +92,7 @@ export class PublicProductsController {
   @Throttle({ default: { limit: 60, ttl: seconds(60) } })
   @ResponseMessage('Published Product retrieved successfully')
   @HttpCode(HttpStatus.OK)
-  @Get(':slug')
+  @Get('products/:slug')
   getPublishedProduct(
     @Param('storeSlug', ParseSlugPipe) storeSlug: string,
     @Param('slug', ParseSlugPipe) slug: string,

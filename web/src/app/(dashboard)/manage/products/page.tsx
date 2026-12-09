@@ -13,6 +13,7 @@ import {
 } from '@/dashboard/ui/table';
 import { ApiError } from '@/lib/api/client';
 import { getServerApi } from '@/lib/api/server';
+import { getSharedCatalog } from '@/storefront/marketplace';
 import { requireDashboardAccess } from '@/lib/auth/dashboard-access';
 
 export const metadata: Metadata = { title: 'Store products' };
@@ -28,18 +29,21 @@ export default async function ManageProductsPage({
   const query = await searchParams;
   const cursor = typeof query.cursor === 'string' ? query.cursor : undefined;
   const api = await getServerApi();
-  const { body } = await api
-    .request('/api/v1/products', 'get', {
-      query: { cursor, limit: 24 },
-      headers: { 'x-expected-store-id': access.store.storeId },
-    })
-    .catch((error: unknown) => {
-      if (error instanceof ApiError) {
-        if ([401, 403, 404].includes(error.status)) notFound();
-        if (cursor && error.status === 400) redirect('/manage/products');
-      }
-      throw error;
-    });
+  const [{ body }, catalog] = await Promise.all([
+    api
+      .request('/api/v1/products', 'get', {
+        query: { cursor, limit: 24 },
+        headers: { 'x-expected-store-id': access.store.storeId },
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError) {
+          if ([401, 403, 404].includes(error.status)) notFound();
+          if (cursor && error.status === 400) redirect('/manage/products');
+        }
+        throw error;
+      }),
+    getSharedCatalog(),
+  ]);
   const products = body.data?.items ?? [];
   const nextCursor =
     body.data?.pageInfo.hasNextPage && body.data.pageInfo.nextCursor;
@@ -88,8 +92,13 @@ export default async function ManageProductsPage({
                     </TableCell>
                     <TableCell className={cell}>{product.slug}</TableCell>
                     <TableCell className={cell}>
-                      {product.categories?.map(({ name }) => name).join(', ') ||
-                        'None'}
+                      {catalog?.categories.find(
+                        ({ id }) => id === product.catalogCategoryId,
+                      )?.name ??
+                        (product.categories
+                          ?.map(({ name }) => name)
+                          .join(', ') ||
+                          'None')}
                     </TableCell>
                     <TableCell className={cell}>
                       <ProductStatus status={product.status} />

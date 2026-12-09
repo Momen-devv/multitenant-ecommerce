@@ -5,15 +5,17 @@ import { ApiError } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { getServerApi } from '@/lib/api/server';
 import { cn } from '@/lib/utils';
-import { categoryHref, storeHref } from './product-display';
+import { categoryHref, storeCatalogHref } from './product-display';
 import { ProductGrid } from './product-grid';
 import { ProductPagination } from './product-pagination';
 import { SearchForm } from './search-form';
+import { StoreCategorySidebar } from './store-category-sidebar';
 import { StoreCheckoutSummary } from './store-checkout-summary';
 import { StoreLogo } from './store-logo';
 import { getStorefront } from './storefront-profile';
 
 type Category = components['schemas']['PublicCategoryResponseDto'];
+type SharedCategory = components['schemas']['StorefrontCatalogCategoryDto'];
 
 function handleMissing(error: unknown): never {
   if (error instanceof ApiError && error.status === 404) notFound();
@@ -32,31 +34,98 @@ export async function getStoreCategories(storeSlug: string) {
   return body.data.items;
 }
 
+export async function getStoreCatalogCategories(storeSlug: string) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(storeSlug)) notFound();
+  const api = await getServerApi();
+  const { body } = await api
+    .request('/api/v1/stores/{storeSlug}/catalog/categories', 'get', {
+      params: { storeSlug },
+    })
+    .catch(handleMissing);
+  if (!body.data) throw new Error('Missing Store catalog categories');
+  return body.data.items;
+}
+
+function StoreCategoryChips({
+  storeSlug,
+  categories,
+  selected,
+  query,
+  legacyPage,
+}: {
+  storeSlug: string;
+  categories: SharedCategory[];
+  selected?: SharedCategory;
+  query?: string;
+  legacyPage: boolean;
+}) {
+  if (!categories.length) return null;
+
+  const ordered = categories
+    .filter(({ parentId }) => parentId === null)
+    .flatMap((root) => [
+      root,
+      ...categories.filter(({ parentId }) => parentId === root.id),
+    ]);
+
+  return (
+    <nav
+      aria-label="Store categories"
+      className="flex min-w-0 gap-2 overflow-x-auto pb-1"
+    >
+      {[{ name: 'All products', slug: undefined }, ...ordered].map(
+        ({ name, slug }) => {
+          const current = !legacyPage && slug === selected?.slug;
+          return (
+            <Link
+              key={slug ?? ''}
+              href={storeCatalogHref(storeSlug, {
+                catalogCategory: slug,
+                q: query,
+              })}
+              aria-current={current ? 'page' : undefined}
+              className={cn(
+                'flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2',
+                current &&
+                  'border-foreground bg-foreground text-background hover:bg-foreground',
+              )}
+            >
+              {name}
+            </Link>
+          );
+        },
+      )}
+    </nav>
+  );
+}
+
 export async function StorefrontCatalog({
   storeSlug,
   categories,
-  activePage,
+  selected,
+  legacyPage = false,
   title,
   query,
   children,
 }: {
   storeSlug: string;
-  categories: Category[];
-  activePage?: 'catalog' | Category;
+  categories: SharedCategory[];
+  selected?: SharedCategory;
+  legacyPage?: boolean;
   title?: string;
   query?: string;
   children: ReactNode;
 }) {
   const profile = await getStorefront(storeSlug);
-  const store = storeHref(storeSlug);
-  const tabs = [
-    { name: 'All products', href: store, current: activePage === 'catalog' },
-    ...categories.map(({ name, slug }) => ({
-      name,
-      href: categoryHref(storeSlug, slug),
-      current: typeof activePage === 'object' && activePage.slug === slug,
-    })),
-  ];
+  const nestedParents = new Set(
+    categories.filter(({ parentId }) => parentId !== null).map(({ id }) => id),
+  );
+  const useSidebar =
+    categories.length > 4 ||
+    categories.some(
+      ({ parentId }) => parentId !== null && nestedParents.has(parentId),
+    );
+  const categoryNav = { storeSlug, categories, selected, query, legacyPage };
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
@@ -82,32 +151,34 @@ export async function StorefrontCatalog({
           </div>
         </div>
       )}
-      <div className="mt-6 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <nav aria-label="Store categories" className="flex flex-wrap gap-2">
-          {tabs.map(({ name, href, current }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={current ? 'page' : undefined}
-              className={cn(
-                'flex min-h-11 items-center rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent',
-                current &&
-                  'border-foreground bg-foreground text-background hover:bg-foreground',
-              )}
-            >
-              {name}
-            </Link>
-          ))}
-        </nav>
+      <div className="mt-6 flex flex-col gap-3 md:flex-row-reverse md:items-start md:justify-between">
         <div className="w-full md:max-w-sm md:shrink-0">
           <SearchForm
             query={query}
             storeSlug={storeSlug}
             storeName={profile.name}
+            catalogCategory={selected}
           />
         </div>
+        {!useSidebar && <StoreCategoryChips {...categoryNav} />}
       </div>
-      <div className="mt-5">{children}</div>
+      <div
+        className={cn(
+          'mt-5',
+          useSidebar &&
+            'grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6',
+        )}
+      >
+        {useSidebar && <StoreCategorySidebar {...categoryNav} />}
+        <div className="min-w-0">
+          {useSidebar && selected && (
+            <h2 className="mb-4 text-xl font-semibold tracking-tight">
+              {selected.name}
+            </h2>
+          )}
+          {children}
+        </div>
+      </div>
     </div>
   );
 }
@@ -115,16 +186,22 @@ export async function StorefrontCatalog({
 export async function CatalogProducts({
   storeSlug,
   category,
+  catalogCategory,
   cursor,
 }: {
   storeSlug: string;
   category?: Category;
+  catalogCategory?: string;
   cursor?: string;
 }) {
   const api = await getServerApi();
-  const path = category
+  const legacyPath = category
     ? categoryHref(storeSlug, category.slug)
-    : storeHref(storeSlug);
+    : undefined;
+  const pageHref = (cursor?: string) =>
+    legacyPath
+      ? { pathname: legacyPath, query: cursor ? { cursor } : {} }
+      : storeCatalogHref(storeSlug, { catalogCategory, cursor });
   const query = { cursor };
   const result = await (
     category
@@ -138,7 +215,7 @@ export async function CatalogProducts({
         )
       : api.request('/api/v1/stores/{storeSlug}/products', 'get', {
           params: { storeSlug },
-          query,
+          query: { ...query, catalogCategory },
         })
   ).catch((error: unknown) => {
     if (
@@ -157,7 +234,7 @@ export async function CatalogProducts({
         <p role="alert" className="mt-8 text-muted-foreground">
           This product page link is invalid or has expired.
         </p>
-        <ProductPagination label="Catalog pages" first={path} />
+        <ProductPagination label="Catalog pages" first={pageHref()} />
       </>
     );
   }
@@ -176,17 +253,17 @@ export async function CatalogProducts({
         <p className="mt-8 text-muted-foreground">
           {cursor
             ? 'No products on this page.'
-            : category
+            : category || catalogCategory
               ? 'This category has no products to show.'
               : 'This store has no published products yet.'}
         </p>
       )}
       <ProductPagination
         label="Catalog pages"
-        first={cursor ? path : undefined}
+        first={cursor ? pageHref() : undefined}
         next={
           pageInfo.hasNextPage && pageInfo.nextCursor
-            ? { pathname: path, query: { cursor: pageInfo.nextCursor } }
+            ? pageHref(pageInfo.nextCursor)
             : undefined
         }
       />

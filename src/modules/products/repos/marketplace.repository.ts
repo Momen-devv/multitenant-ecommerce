@@ -1,5 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, exists, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DATABASE } from '@/common/constants/injection-tokens.constants';
 import {
@@ -8,6 +19,7 @@ import {
   ProductVariantStatus,
   StoreStatus,
 } from '@/common/enums';
+import { catalogCategories } from '@/infrastructure/database/schema/catalog.schema';
 import { store } from '@/infrastructure/database/schema/app.schema';
 import {
   categories,
@@ -15,10 +27,13 @@ import {
 } from '@/infrastructure/database/schema/categories.schema';
 import {
   productImages,
+  productOptionValues,
+  productVariantOptionValues,
   products,
   productVariants,
 } from '@/infrastructure/database/schema/products.schema';
 import type * as schema from '@/infrastructure/database/schema/schema';
+import { sharedCategoryDescendants } from './shared-category-filter';
 
 @Injectable()
 export class MarketplaceRepository {
@@ -56,11 +71,20 @@ export class MarketplaceRepository {
       )
       .orderBy(asc(categories.position), asc(categories.id))
       .limit(1);
+    const sharedCategory = this.db
+      .select({ name: catalogCategories.name })
+      .from(products)
+      .innerJoin(
+        catalogCategories,
+        eq(products.catalogCategoryId, catalogCategories.id),
+      )
+      .where(and(eq(products.storeId, store.id), this.publishedProduct()))
+      .orderBy(desc(products.publishedAt), desc(products.id))
+      .limit(1);
     const hasProducts = this.db
       .select({ id: products.id })
       .from(products)
       .where(and(eq(products.storeId, store.id), this.publishedProduct()));
-
     const imageUrl = sql<
       string | null
     >`coalesce((${catalogImage}), ${store.logo})`;
@@ -72,7 +96,9 @@ export class MarketplaceRepository {
         slug: store.slug,
         name: store.name,
         imageUrl,
-        category: sql<string | null>`(${category})`,
+        category: sql<
+          string | null
+        >`coalesce((${sharedCategory}), (${category}))`,
       })
       .from(store)
       .where(eq(store.status, StoreStatus.ACTIVE))
@@ -83,41 +109,87 @@ export class MarketplaceRepository {
 
   listCategories() {
     return this.db
-      .select({
-        slug: categories.slug,
-        name: sql<string>`min(${categories.name})`,
-      })
-      .from(categories)
-      .innerJoin(store, eq(store.id, categories.storeId))
-      .innerJoin(
-        productCategories,
-        eq(productCategories.categoryId, categories.id),
+      .select({ slug: catalogCategories.slug, name: catalogCategories.name })
+      .from(catalogCategories)
+      .innerJoin(products, eq(products.catalogCategoryId, catalogCategories.id))
+      .innerJoin(store, eq(store.id, products.storeId))
+      .where(and(eq(store.status, StoreStatus.ACTIVE), this.publishedProduct()))
+      .groupBy(
+        catalogCategories.id,
+        catalogCategories.slug,
+        catalogCategories.name,
       )
-      .innerJoin(products, eq(products.id, productCategories.productId))
-      .where(
-        and(
-          eq(store.status, StoreStatus.ACTIVE),
-          eq(categories.status, CategoryStatus.PUBLISHED),
-          this.publishedProduct(),
-        ),
-      )
-      .groupBy(categories.slug)
-      .orderBy(desc(sql`count(*)`), asc(categories.slug))
+      .orderBy(desc(sql`count(*)`), asc(catalogCategories.slug))
       .limit(4);
   }
 
-  async listProductIds(offset: number, limit: number, category?: string) {
-    const categoryMatch = this.db
-      .select({ id: categories.id })
-      .from(productCategories)
-      .innerJoin(categories, eq(categories.id, productCategories.categoryId))
-      .where(
-        and(
-          eq(productCategories.productId, products.id),
-          eq(categories.status, CategoryStatus.PUBLISHED),
-          category ? eq(categories.slug, category) : undefined,
-        ),
-      );
+  async listProductIds(
+    offset: number,
+    limit: number,
+    category?: string,
+    valueIds: string[] = [],
+  ) {
+    const catalogMatch = category
+      ? inArray(products.catalogCategoryId, sharedCategoryDescendants(category))
+      : undefined;
+
+    const legacyCategoryMatch = category
+      ? and(
+          isNull(products.catalogCategoryId),
+          notExists(
+            this.db
+              .select({ id: catalogCategories.id })
+              .from(catalogCategories)
+              .where(eq(catalogCategories.slug, category)),
+          ),
+          exists(
+            this.db
+              .select({ id: categories.id })
+              .from(productCategories)
+              .innerJoin(
+                categories,
+                eq(categories.id, productCategories.categoryId),
+              )
+              .where(
+                and(
+                  eq(productCategories.productId, products.id),
+                  eq(categories.status, CategoryStatus.PUBLISHED),
+                  eq(categories.slug, category),
+                ),
+              ),
+          ),
+        )
+      : undefined;
+
+    const matchingVariant = valueIds.length
+      ? exists(
+          this.db
+            .select({ id: productVariants.id })
+            .from(productVariants)
+            .innerJoin(
+              productVariantOptionValues,
+              eq(productVariantOptionValues.variantId, productVariants.id),
+            )
+            .innerJoin(
+              productOptionValues,
+              eq(
+                productOptionValues.id,
+                productVariantOptionValues.optionValueId,
+              ),
+            )
+            .where(
+              and(
+                eq(productVariants.productId, products.id),
+                eq(productVariants.status, ProductVariantStatus.ACTIVE),
+                inArray(productOptionValues.catalogValueId, valueIds),
+              ),
+            )
+            .groupBy(productVariants.id)
+            .having(
+              sql`count(distinct ${productOptionValues.catalogValueId}) = ${valueIds.length}`,
+            ),
+        )
+      : undefined;
     // Give each store's newest Product a turn before showing another from it.
     const storeRank = sql`row_number() over (
       partition by ${products.storeId}
@@ -132,7 +204,8 @@ export class MarketplaceRepository {
         and(
           eq(store.status, StoreStatus.ACTIVE),
           this.publishedProduct(),
-          category ? exists(categoryMatch) : undefined,
+          or(catalogMatch, legacyCategoryMatch),
+          matchingVariant,
         ),
       )
       .orderBy(

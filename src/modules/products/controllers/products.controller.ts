@@ -36,9 +36,10 @@ import {
   ProductResponseDto,
   UpdateProductDto,
   UpdateProductStatusDto,
-  ReplaceProductCategoriesDto,
 } from '../dto';
 import { ApiListQueryDto } from '@/common/api-query';
+
+import { SelectCatalogCategoryDto } from '../dto/request/select-catalog-category.dto';
 
 @ApiTags('Products')
 @ApiCookieAuth('mte.session_token')
@@ -156,23 +157,23 @@ export class ProductsController {
 
   @OrgRoles([OrganizationRole.OWNER])
   @ApiOperation({
-    summary: "Atomically replace a Product's non-archived Categories",
+    summary: 'Select a shared catalog category',
   })
   @ApiSuccessResponse({
-    description: 'Product Categories replaced successfully',
+    description: 'Product category selected',
     model: ProductResponseDto,
   })
   @ApiErrorResponse(HttpStatus.CONFLICT, 'Product is archived or stale')
   @ApiErrorResponse(HttpStatus.NOT_FOUND, 'Product or Category not found')
   @Throttle({ default: { limit: 10, ttl: seconds(60) } })
-  @ResponseMessage('Product Categories replaced successfully')
-  @Put(':productId/categories')
-  replaceCategories(
+  @ResponseMessage('Product category selected')
+  @Put(':productId/catalog-category')
+  selectCatalogCategory(
     @Param('productId', new ParseUUIDPipe()) productId: string,
-    @Body() dto: ReplaceProductCategoriesDto,
+    @Body() dto: SelectCatalogCategoryDto,
     @ActiveStore() store: ActiveStoreContext,
   ) {
-    return this.productsService.replaceProductCategories(productId, dto, store);
+    return this.productsService.selectCatalogCategory(productId, dto, store);
   }
 
   @OrgRoles([OrganizationRole.OWNER])

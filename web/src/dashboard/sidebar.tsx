@@ -21,7 +21,12 @@ import {
 } from 'lucide-react';
 import type { DashboardPath } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
-import { Sidebar, SidebarContent, SidebarHeader, useSidebar } from './ui/sidebar';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  useSidebar,
+} from './ui/sidebar';
 
 const icons = {
   '/account': User,
@@ -47,6 +52,7 @@ const icons = {
   '/admin/users': Users,
   '/admin/stores': Store,
   '/admin/plans': CreditCard,
+  '/admin/catalog': Tags,
   '/admin/assistant': Bot,
 };
 

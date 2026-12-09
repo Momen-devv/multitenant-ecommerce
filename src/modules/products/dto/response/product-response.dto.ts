@@ -7,6 +7,8 @@ import {
 } from '@/common/enums';
 
 export class ProductListItemResponseDto {
+  @ApiProperty({ type: String, nullable: true })
+  catalogCategoryId!: string | null;
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -295,6 +297,8 @@ export class ProductImageResponseDto {
 }
 
 export class ProductOptionValueResponseDto {
+  @ApiProperty({ type: String, nullable: true })
+  catalogValueId!: string | null;
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -306,6 +310,8 @@ export class ProductOptionValueResponseDto {
 }
 
 export class ProductOptionResponseDto {
+  @ApiProperty({ type: String, nullable: true })
+  catalogOptionId!: string | null;
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -407,6 +413,14 @@ export class ProductStoreResponseDto {
 }
 
 export class ProductResponseDto {
+  @ApiProperty({ type: String, nullable: true })
+  genderValueId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  ageGroupValueId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  catalogCategoryId!: string | null;
   @ApiProperty({ format: 'uuid' })
   id!: string;
 

@@ -28,6 +28,7 @@ export const ownerProductQuery = defineApiQuery({
     name: products.name,
     slug: products.slug,
     description: products.description,
+    catalogCategoryId: products.catalogCategoryId,
     status: products.status,
     version: products.version,
     createdAt: products.createdAt,

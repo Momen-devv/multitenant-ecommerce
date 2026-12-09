@@ -516,6 +516,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SharedCatalogController_read_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categories": {
         parameters: {
             query?: never;
@@ -525,8 +541,7 @@ export interface paths {
         };
         get: operations["CategoriesController_list_v1"];
         put?: never;
-        /** Create a draft Category */
-        post: operations["CategoriesController_create_v1"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -542,39 +557,6 @@ export interface paths {
         };
         get: operations["CategoriesController_get_v1"];
         put?: never;
-        post?: never;
-        delete: operations["CategoriesController_archive_v1"];
-        options?: never;
-        head?: never;
-        patch: operations["CategoriesController_update_v1"];
-        trace?: never;
-    };
-    "/api/v1/categories/{categoryId}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["CategoriesController_updateStatus_v1"];
-        trace?: never;
-    };
-    "/api/v1/categories/reorder": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Atomically replace the non-archived Category order */
-        put: operations["CategoriesController_reorder_v1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -646,7 +628,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Browse recent Products or filter by Category slug */
+        /** Browse recent Products or filter by catalog category and variant values */
         get: operations["MarketplaceController_browseProducts_v1"];
         put?: never;
         post?: never;
@@ -898,6 +880,118 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/catalog/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlatformCatalogController_createCategory_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/catalog/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PlatformCatalogController_renameCategory_v1"];
+        trace?: never;
+    };
+    "/api/v1/platform/catalog/categories/{id}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["PlatformCatalogController_allowOption_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/catalog/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlatformCatalogController_createOption_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/catalog/options/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PlatformCatalogController_renameOption_v1"];
+        trace?: never;
+    };
+    "/api/v1/platform/catalog/options/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlatformCatalogController_createValue_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/catalog/values/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PlatformCatalogController_renameValue_v1"];
         trace?: never;
     };
     "/api/v1/platform/impersonation/{userId}": {
@@ -1391,7 +1485,7 @@ export interface paths {
         patch: operations["ProductsController_updateProduct_v1"];
         trace?: never;
     };
-    "/api/v1/products/{productId}/categories": {
+    "/api/v1/products/{productId}/catalog-category": {
         parameters: {
             query?: never;
             header?: never;
@@ -1399,8 +1493,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Atomically replace a Product's non-archived Categories */
-        put: operations["ProductsController_replaceCategories_v1"];
+        /** Select a shared catalog category */
+        put: operations["ProductsController_selectCatalogCategory_v1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1527,7 +1621,7 @@ export interface paths {
         /** Get a Product option graph and Variant assignments */
         get: operations["ProductOptionsController_getOptions_v1"];
         put?: never;
-        /** Add an option to a draft Product */
+        /** Select a catalog option for a draft Product */
         post: operations["ProductOptionsController_createOption_v1"];
         delete?: never;
         options?: never;
@@ -1549,7 +1643,7 @@ export interface paths {
         delete: operations["ProductOptionsController_deleteOption_v1"];
         options?: never;
         head?: never;
-        /** Rename an option on a draft Product */
+        /** Link a legacy option on a draft Product */
         patch: operations["ProductOptionsController_updateOption_v1"];
         trace?: never;
     };
@@ -1562,7 +1656,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a value to an option on a draft Product */
+        /** Select a catalog value for a draft Product */
         post: operations["ProductOptionsController_createValue_v1"];
         delete?: never;
         options?: never;
@@ -1584,7 +1678,7 @@ export interface paths {
         delete: operations["ProductOptionsController_deleteValue_v1"];
         options?: never;
         head?: never;
-        /** Rename an option value on a draft Product */
+        /** Replace a selected option value on a draft Product */
         patch: operations["ProductOptionsController_updateValue_v1"];
         trace?: never;
     };
@@ -1753,38 +1847,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/stores/me/coupons/{couponId}/deactivate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["deactivateStoreCoupon"];
-        trace?: never;
-    };
-    "/api/v1/stores/me/coupons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listStoreCoupons"];
-        put?: never;
-        post: operations["createStoreCoupon"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/stores/{storeId}/cart": {
         parameters: {
             query?: never;
@@ -1885,6 +1947,23 @@ export interface paths {
          * @description Any authenticated shopper may read this. It uses the requested Store, requires no Store membership or active organization, and never exposes payment-account details. Online is offered when enabled and the connected account is ready.
          */
         get: operations["getStoreCheckoutOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stores/{storeSlug}/catalog/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List shared categories used by published Store Products */
+        get: operations["PublicProductsController_listCatalogCategories_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2194,6 +2273,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stores/me/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStoreCoupons"];
+        put?: never;
+        post: operations["createStoreCoupon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stores/me/coupons/{couponId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["deactivateStoreCoupon"];
         trace?: never;
     };
     "/api/v1/stores/me/invitations": {
@@ -3096,9 +3207,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        ArchiveCategoryDto: {
-            expectedVersion: number;
-        };
         ArchiveProductVariantDto: {
             /** @description The Variant version currently held by the caller. */
             expectedVersion: number;
@@ -3235,6 +3343,28 @@ export interface components {
              */
             version: number;
         };
+        CatalogCategoryDto: {
+            id: string;
+            name: string;
+            optionIds: string[];
+            parentId: string | null;
+            slug: string;
+        };
+        CatalogIdDto: {
+            id: string;
+        };
+        CatalogLabelDto: {
+            name: string;
+        };
+        CatalogOptionDto: {
+            id: string;
+            name: string;
+            values: components["schemas"]["CatalogValueDto"][];
+        };
+        CatalogValueDto: {
+            id: string;
+            name: string;
+        };
         CategoryListResponseDto: {
             items: components["schemas"]["CategoryResponseDto"][];
             pageInfo: {
@@ -3362,12 +3492,9 @@ export interface components {
              */
             returnUrl: string;
         };
-        CreateCategoryDto: {
-            description?: Record<string, never> | null;
-            /** @example Summer Shoes */
+        CreateCatalogCategoryDto: {
             name: string;
-            /** @example summer-shoes */
-            slug?: Record<string, never>;
+            parentId?: string;
         };
         CreateCheckoutQuoteDto: {
             /** Format: uuid */
@@ -3452,24 +3579,26 @@ export interface components {
             role: "platformSuperAdmin" | "user";
         };
         CreateProductDto: {
-            categoryIds?: string[];
+            ageGroupValueId?: string | null;
+            catalogCategoryId: string;
             description?: Record<string, never>;
+            genderValueId?: string | null;
             /** @example Classic T-shirt */
             name: string;
             /** @example classic-t-shirt */
             slug?: Record<string, never>;
         };
         CreateProductOptionDto: {
-            /** @example Color */
-            name: string;
+            id: string;
         };
         CreateProductOptionValueDto: {
-            /** @example Red */
-            value: string;
+            id: string;
         };
         CreateProductSetupDto: {
-            categoryIds?: string[];
+            ageGroupValueId?: string | null;
+            catalogCategoryId: string;
             description?: Record<string, never>;
+            genderValueId?: string | null;
             /** @example Classic T-shirt */
             name: string;
             options?: components["schemas"]["CreateProductSetupOptionDto"][];
@@ -3478,23 +3607,21 @@ export interface components {
             variants: components["schemas"]["CreateProductSetupVariantDto"][];
         };
         CreateProductSetupOptionDto: {
+            catalogOptionId: string;
             /**
              * @description Client reference, unique within this setup request.
              * @example color
              */
             key: string;
-            /** @example Color */
-            name: string;
             values: components["schemas"]["CreateProductSetupOptionValueDto"][];
         };
         CreateProductSetupOptionValueDto: {
+            catalogValueId: string;
             /**
              * @description Client reference, unique across all setup option values.
              * @example red
              */
             key: string;
-            /** @example Red */
-            value: string;
         };
         CreateProductSetupVariantDto: {
             compareAtPrice?: Record<string, never> | null;
@@ -3682,6 +3809,16 @@ export interface components {
         MarketplaceCategoryDto: {
             name: string;
             slug: string;
+        };
+        MarketplaceProductSearchResponseDto: {
+            filters: components["schemas"]["MarketplaceSearchFiltersDto"];
+            items: components["schemas"]["PublicProductSearchItemDto"][];
+            nextOffset: number | null;
+            total: number;
+        };
+        MarketplaceSearchFiltersDto: {
+            categories: components["schemas"]["SearchCategoryDto"][];
+            options: components["schemas"]["CatalogOptionDto"][];
         };
         MarketplaceStoreDto: {
             category: string | null;
@@ -3971,6 +4108,7 @@ export interface components {
             width: number;
         };
         ProductListItemResponseDto: {
+            catalogCategoryId: string | null;
             categories: components["schemas"]["ProductCategorySummaryResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -3995,6 +4133,7 @@ export interface components {
             };
         };
         ProductOptionResponseDto: {
+            catalogOptionId: string | null;
             /** Format: uuid */
             id: string;
             name: string;
@@ -4002,17 +4141,21 @@ export interface components {
             values: components["schemas"]["ProductOptionValueResponseDto"][];
         };
         ProductOptionValueResponseDto: {
+            catalogValueId: string | null;
             /** Format: uuid */
             id: string;
             position: number;
             value: string;
         };
         ProductResponseDto: {
+            ageGroupValueId: string | null;
             archivedAt: Record<string, never> | null;
+            catalogCategoryId: string | null;
             categories: components["schemas"]["ProductCategorySummaryResponseDto"][];
             /** Format: date-time */
             createdAt: string;
             description: Record<string, never> | null;
+            genderValueId: string | null;
             /** Format: uuid */
             id: string;
             images: components["schemas"]["ProductImageResponseDto"][];
@@ -4300,23 +4443,11 @@ export interface components {
              */
             status: "ok" | "error" | "shutting_down";
         };
-        ReorderCategoriesDto: {
-            categories: components["schemas"]["ReorderCategoryItemDto"][];
-        };
-        ReorderCategoryItemDto: {
-            expectedVersion: number;
-            /** Format: uuid */
-            id: string;
-        };
         ReorderProductImagesDto: {
             imageIds: string[];
         };
         ReorderProductOptionValuesDto: {
             valueIds: string[];
-        };
-        ReplaceProductCategoriesDto: {
-            categoryIds: string[];
-            expectedVersion: number;
         };
         ReplaceVariantOptionValuesDto: {
             /** @description Exactly one current value ID for each Product option. */
@@ -4366,6 +4497,18 @@ export interface components {
         RevokeSessionDto: {
             token: string;
         };
+        SearchCategoryDto: {
+            id: string;
+            name: string;
+            parentId: string | null;
+            slug: string;
+        };
+        SelectCatalogCategoryDto: {
+            ageGroupValueId?: string | null;
+            expectedVersion: number;
+            genderValueId?: string | null;
+            id: string;
+        };
         SendVerificationEmailDto: {
             callbackURL?: string;
             email: string;
@@ -4381,6 +4524,17 @@ export interface components {
             reason: string;
             /** @enum {string} */
             role: "platformSuperAdmin" | "user";
+        };
+        SharedCatalogDto: {
+            categories: components["schemas"]["CatalogCategoryDto"][];
+            options: components["schemas"]["SharedCatalogOptionDto"][];
+        };
+        SharedCatalogOptionDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            productField?: "genderValueId" | "ageGroupValueId";
+            values: components["schemas"]["CatalogValueDto"][];
         };
         ShipOrderDto: {
             carrier?: string;
@@ -4503,10 +4657,6 @@ export interface components {
             /** @example 1 */
             version: number;
         };
-        StoreCouponListDto: {
-            items: components["schemas"]["StoreCouponDto"][];
-            nextAfter: string | null;
-        };
         StoreCouponDto: {
             code: string;
             /** Format: date-time */
@@ -4522,6 +4672,19 @@ export interface components {
             reservedCount: number;
             usageLimit: number | null;
             usedCount: number;
+        };
+        StoreCouponListDto: {
+            items: components["schemas"]["StoreCouponDto"][];
+            nextAfter: string | null;
+        };
+        StorefrontCatalogCategoriesDto: {
+            items: components["schemas"]["StorefrontCatalogCategoryDto"][];
+        };
+        StorefrontCatalogCategoryDto: {
+            id: string;
+            name: string;
+            parentId: string | null;
+            slug: string;
         };
         StorefrontResponseDto: {
             checkout: components["schemas"]["StoreCheckoutOptionsResponseDto"];
@@ -4617,17 +4780,6 @@ export interface components {
             /** @example Cairo */
             region?: string | null;
         };
-        UpdateCategoryDto: {
-            description?: Record<string, never> | null;
-            expectedVersion: number;
-            name?: string;
-            slug?: string;
-        };
-        UpdateCategoryStatusDto: {
-            expectedVersion: number;
-            /** @enum {string} */
-            status: "draft" | "published";
-        };
         UpdatePlanDto: {
             /**
              * @description Plan description. Send null to clear it.
@@ -4674,12 +4826,10 @@ export interface components {
             onHand?: number;
         };
         UpdateProductOptionDto: {
-            /** @example Color */
-            name: string;
+            id: string;
         };
         UpdateProductOptionValueDto: {
-            /** @example Red */
-            value: string;
+            id: string;
         };
         UpdateProductStatusDto: {
             /**
@@ -5310,6 +5460,28 @@ export interface operations {
             };
         };
     };
+    SharedCatalogController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shared categories and options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["SharedCatalogDto"];
+                    };
+                };
+            };
+        };
+    };
     CategoriesController_list_v1: {
         parameters: {
             query?: {
@@ -5342,44 +5514,6 @@ export interface operations {
             };
         };
     };
-    CategoriesController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCategoryDto"];
-            };
-        };
-        responses: {
-            /** @description Category created successfully */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponseDto"] & {
-                        data?: components["schemas"]["CategoryResponseDto"];
-                    };
-                };
-            };
-            /** @description Category slug already exists */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"] & {
-                        /** @example 409 */
-                        statusCode?: unknown;
-                    };
-                };
-            };
-        };
-    };
     CategoriesController_get_v1: {
         parameters: {
             query?: never;
@@ -5401,111 +5535,6 @@ export interface operations {
                         data?: components["schemas"]["CategoryResponseDto"];
                     };
                 };
-            };
-        };
-    };
-    CategoriesController_archive_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                categoryId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ArchiveCategoryDto"];
-            };
-        };
-        responses: {
-            /** @description Category archived successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponseDto"] & {
-                        data?: components["schemas"]["CategoryResponseDto"];
-                    };
-                };
-            };
-        };
-    };
-    CategoriesController_update_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                categoryId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateCategoryDto"];
-            };
-        };
-        responses: {
-            /** @description Category updated successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponseDto"] & {
-                        data?: components["schemas"]["CategoryResponseDto"];
-                    };
-                };
-            };
-        };
-    };
-    CategoriesController_updateStatus_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                categoryId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateCategoryStatusDto"];
-            };
-        };
-        responses: {
-            /** @description Category status updated successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponseDto"] & {
-                        data?: components["schemas"]["CategoryResponseDto"];
-                    };
-                };
-            };
-        };
-    };
-    CategoriesController_reorder_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReorderCategoriesDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -5711,6 +5740,8 @@ export interface operations {
                 category?: string;
                 limit?: number;
                 offset?: number;
+                /** @description Comma-separated catalog value IDs. Every value must match the same active variant. */
+                values?: string;
             };
             header?: never;
             path?: never;
@@ -5734,9 +5765,18 @@ export interface operations {
     PublicProductSearchController_marketplace_v1: {
         parameters: {
             query: {
+                category?: string;
+                inStock?: "true";
                 limit?: number;
+                /** @description Maximum price in cents */
+                maxPrice?: number;
+                /** @description Minimum price in cents */
+                minPrice?: number;
                 offset?: number;
                 q: string;
+                sort?: "relevance" | "price-asc" | "price-desc";
+                /** @description Comma-separated shared catalog value IDs. Values within an option are alternatives. */
+                values?: string;
             };
             header?: never;
             path?: never;
@@ -5751,7 +5791,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuccessResponseDto"] & {
-                        data?: components["schemas"]["PublicProductSearchResponseDto"];
+                        data?: components["schemas"]["MarketplaceProductSearchResponseDto"];
                     };
                 };
             };
@@ -6534,6 +6574,163 @@ export interface operations {
                         statusCode?: unknown;
                     };
                 };
+            };
+        };
+    };
+    PlatformCatalogController_createCategory_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogCategoryDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCatalogController_renameCategory_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogLabelDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCatalogController_allowOption_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogIdDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCatalogController_createOption_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogLabelDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCatalogController_renameOption_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogLabelDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCatalogController_createValue_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogLabelDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCatalogController_renameValue_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogLabelDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8891,7 +9088,7 @@ export interface operations {
             };
         };
     };
-    ProductsController_replaceCategories_v1: {
+    ProductsController_selectCatalogCategory_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -8902,11 +9099,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReplaceProductCategoriesDto"];
+                "application/json": components["schemas"]["SelectCatalogCategoryDto"];
             };
         };
         responses: {
-            /** @description Product Categories replaced successfully */
+            /** @description Product category selected */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10077,104 +10274,6 @@ export interface operations {
             };
         };
     };
-    deactivateStoreCoupon: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-expected-store-id"?: string;
-            };
-            path: {
-                couponId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Coupon deactivated */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Store owner membership required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"] & {
-                        /** @example 403 */
-                        statusCode?: unknown;
-                    };
-                };
-            };
-            /** @description Coupon not found in the Store */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"] & {
-                        /** @example 404 */
-                        statusCode?: unknown;
-                    };
-                };
-            };
-        };
-    };
-    createStoreCoupon: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-expected-store-id"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateStoreCouponDto"];
-            };
-        };
-        responses: {
-            /** @description Coupon created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponseDto"] & {
-                        data?: components["schemas"]["StoreCouponDto"];
-                    };
-                };
-            };
-            /** @description Store owner membership required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"] & {
-                        /** @example 403 */
-                        statusCode?: unknown;
-                    };
-                };
-            };
-            /** @description Coupon code already exists in the Store or the active Store changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"] & {
-                        /** @example 409 */
-                        statusCode?: unknown;
-                    };
-                };
-            };
-        };
-    };
     getStoreCart: {
         parameters: {
             query?: never;
@@ -10354,45 +10453,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"] & {
                         /** @example 429 */
-                        statusCode?: unknown;
-                    };
-                };
-            };
-        };
-    };
-    listStoreCoupons: {
-        parameters: {
-            query?: {
-                /** @description Start after this coupon code. */
-                after?: string;
-            };
-            header?: {
-                "x-expected-store-id"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Store coupons retrieved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponseDto"] & {
-                        data?: components["schemas"]["StoreCouponListDto"];
-                    };
-                };
-            };
-            /** @description Store owner membership required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"] & {
-                        /** @example 403 */
                         statusCode?: unknown;
                     };
                 };
@@ -10804,6 +10864,42 @@ export interface operations {
             };
         };
     };
+    PublicProductsController_listCatalogCategories_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published Store Product categories and their ancestors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["StorefrontCatalogCategoriesDto"];
+                    };
+                };
+            };
+            /** @description Store not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 404 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
     PublicCategoriesController_list_v1: {
         parameters: {
             query?: never;
@@ -10891,6 +10987,8 @@ export interface operations {
     PublicProductsController_listPublishedProducts_v1: {
         parameters: {
             query?: {
+                /** @description Shared category slug, including descendant categories */
+                catalogCategory?: string;
                 /** @description A single published Category slug */
                 category?: string;
                 /** @description Opaque cursor returned by a previous page */
@@ -11083,6 +11181,8 @@ export interface operations {
     PublicProductSearchController_storefront_v1: {
         parameters: {
             query: {
+                /** @description Shared category slug, including descendant categories */
+                catalogCategory?: string;
                 limit?: number;
                 offset?: number;
                 q: string;
@@ -11742,6 +11842,143 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"] & {
                         /** @example 409 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listStoreCoupons: {
+        parameters: {
+            query?: {
+                /** @description Start after this coupon code. */
+                after?: string;
+            };
+            header?: {
+                "x-expected-store-id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store coupons retrieved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["StoreCouponListDto"];
+                    };
+                };
+            };
+            /** @description Store owner membership required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 403 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
+    createStoreCoupon: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-expected-store-id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStoreCouponDto"];
+            };
+        };
+        responses: {
+            /** @description Coupon created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["StoreCouponDto"];
+                    };
+                };
+            };
+            /** @description Store owner membership required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 403 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+            /** @description Coupon code already exists in the Store or the active Store changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 409 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
+    deactivateStoreCoupon: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-expected-store-id"?: string;
+            };
+            path: {
+                couponId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Coupon deactivated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store owner membership required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 403 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+            /** @description Coupon not found in the Store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 404 */
                         statusCode?: unknown;
                     };
                 };

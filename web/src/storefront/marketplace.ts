@@ -20,14 +20,21 @@ export async function getMarketplaceCategories() {
   return body.data?.items;
 }
 
+export async function getSharedCatalog() {
+  const api = await getServerApi();
+  const { body } = await api.request('/api/v1/catalog', 'get');
+  return body.data;
+}
+
 export async function getMarketplaceProducts(
   limit: number,
   offset = 0,
   category?: string,
+  values?: string,
 ) {
   const api = await getServerApi();
   const { body } = await api.request('/api/v1/marketplace/products', 'get', {
-    query: { limit, offset, category },
+    query: { limit, offset, category, values },
   });
   return body.data;
 }

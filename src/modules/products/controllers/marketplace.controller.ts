@@ -57,19 +57,22 @@ export class MarketplaceController {
 
   @Get('products')
   @ApiOperation({
-    summary: 'Browse recent Products or filter by Category slug',
+    summary:
+      'Browse recent Products or filter by catalog category and variant values',
   })
   @ApiSuccessResponse({
     description: 'Published Products',
     model: PublicProductSearchResponseDto,
   })
   async browseProducts(
-    @Query() { offset = 0, limit = 20, category }: MarketplaceProductsQueryDto,
+    @Query()
+    { offset = 0, limit = 20, category, values }: MarketplaceProductsQueryDto,
   ): Promise<PublicProductSearchResponseDto> {
     const ids = await this.marketplace.listProductIds(
       offset,
       limit + 1,
       category,
+      values ? [...new Set(values.split(','))] : [],
     );
     return {
       items: await this.products.findPublishedSearchCards(ids.slice(0, limit)),

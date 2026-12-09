@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PublicProductListItemResponseDto } from './product-response.dto';
+import { CatalogOptionDto, CatalogValueDto } from '../shared-catalog.dto';
 
 export class PublicProductSearchItemDto extends PublicProductListItemResponseDto {
   @ApiProperty()
@@ -15,4 +16,28 @@ export class PublicProductSearchResponseDto {
 
   @ApiProperty({ type: Number, nullable: true })
   nextOffset!: number | null;
+}
+
+export class SearchCategoryDto extends CatalogValueDto {
+  @ApiProperty()
+  slug!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  parentId!: string | null;
+}
+
+export class MarketplaceSearchFiltersDto {
+  @ApiProperty({ type: [SearchCategoryDto] })
+  categories!: SearchCategoryDto[];
+
+  @ApiProperty({ type: [CatalogOptionDto] })
+  options!: CatalogOptionDto[];
+}
+
+export class MarketplaceProductSearchResponseDto extends PublicProductSearchResponseDto {
+  @ApiProperty()
+  total!: number;
+
+  @ApiProperty({ type: MarketplaceSearchFiltersDto })
+  filters!: MarketplaceSearchFiltersDto;
 }

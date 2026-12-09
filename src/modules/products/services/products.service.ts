@@ -35,6 +35,7 @@ import {
 } from '@/modules/subscriptions/interfaces/repos';
 import { resolvePlanLimit } from '@/modules/subscriptions/domain/plan-limit';
 import { isUsdCurrency } from '@/common/commerce/currency';
+import type { SelectCatalogCategoryDto } from '../dto/request/select-catalog-category.dto';
 
 @Injectable()
 export class ProductsService {
@@ -56,7 +57,10 @@ export class ProductsService {
           name: dto.name,
           slug,
           description: dto.description ?? null,
-          categoryIds: dto.categoryIds ?? [],
+          categoryIds: [],
+          catalogCategoryId: dto.catalogCategoryId,
+          genderValueId: dto.genderValueId,
+          ageGroupValueId: dto.ageGroupValueId,
         },
         productLimit,
       );
@@ -111,13 +115,16 @@ export class ProductsService {
       name: dto.name,
       slug: dto.slug ?? this.generateSlug(dto.name),
       description: dto.description ?? null,
-      categoryIds: dto.categoryIds ?? [],
+      categoryIds: [],
+      catalogCategoryId: dto.catalogCategoryId,
+      genderValueId: dto.genderValueId,
+      ageGroupValueId: dto.ageGroupValueId,
       options: (dto.options ?? []).map((option) => ({
         clientKey: option.key,
-        name: option.name,
+        catalogOptionId: option.catalogOptionId,
         values: option.values.map((value) => ({
           clientKey: value.key,
-          value: value.value,
+          catalogValueId: value.catalogValueId,
         })),
       })),
       variants: dto.variants.map((variant) =>
@@ -265,6 +272,31 @@ export class ProductsService {
         throw new ConflictException(error.message);
       }
       this.rethrowCategoryAssignmentError(error);
+    }
+  }
+
+  async selectCatalogCategory(
+    productId: string,
+    { id, expectedVersion, ...audience }: SelectCatalogCategoryDto,
+    store: ActiveStoreContext,
+  ) {
+    try {
+      const product = await this.productsRepository.selectCatalogCategory(
+        store.storeId,
+        productId,
+        id,
+        expectedVersion,
+        audience,
+      );
+      if (!product) throw new NotFoundException('Product not found');
+      return product;
+    } catch (error) {
+      if (error instanceof StoreLifecycleConflictError) {
+        throw new ForbiddenException(error.message);
+      }
+      if (error instanceof ProductLifecycleConflictError)
+        throw new ConflictException(error.message);
+      throw error;
     }
   }
 

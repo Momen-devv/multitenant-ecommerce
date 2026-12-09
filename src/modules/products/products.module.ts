@@ -12,6 +12,7 @@ import { ProductVariantsController } from './controllers/product-variants.contro
 import { ProductsController } from './controllers/products.controller';
 import { MarketplaceController } from './controllers/marketplace.controller';
 import { MarketplaceRepository } from './repos/marketplace.repository';
+import { MarketplaceSearchRepository } from './repos/marketplace-search.repository';
 import { PublicProductsController } from './controllers/public-products.controller';
 import { PublicProductSearchController } from './controllers/public-product-search.controller';
 import {
@@ -32,6 +33,12 @@ import { StorageModule } from '@/infrastructure/storage/storage.module';
 import { ResourceCleanupQueueModule } from '@/infrastructure/queue/resource-cleanup/resource-cleanup-queue.module';
 import { ImageProcessingService } from '@/common/services/Image-processing.service';
 
+import {
+  PlatformCatalogController,
+  SharedCatalogController,
+} from './controllers/shared-catalog.controller';
+import { SharedCatalogService } from './services/shared-catalog.service';
+
 @Module({
   controllers: [
     ProductsController,
@@ -39,6 +46,8 @@ import { ImageProcessingService } from '@/common/services/Image-processing.servi
     ProductOptionsController,
     ProductImagesController,
     MarketplaceController,
+    SharedCatalogController,
+    PlatformCatalogController,
     PublicProductSearchController,
     PublicProductsController,
   ],
@@ -62,6 +71,8 @@ import { ImageProcessingService } from '@/common/services/Image-processing.servi
     ProductImagesService,
     ProductImagesRepository,
     MarketplaceRepository,
+    MarketplaceSearchRepository,
+    SharedCatalogService,
     PublicProductsService,
     PublicProductSearchService,
     PublicProductsRepository,

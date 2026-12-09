@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import {
   CatalogProducts,
   getStoreCategories,
+  getStoreCatalogCategories,
   StorefrontCatalog,
 } from '@/storefront/storefront-catalog';
 
@@ -13,8 +14,9 @@ export default async function CategoryPage({
   searchParams: Promise<{ cursor?: string | string[] }>;
 }) {
   const { storeSlug, categorySlug } = await params;
-  const [categories, { cursor }] = await Promise.all([
+  const [categories, catalogCategories, { cursor }] = await Promise.all([
     getStoreCategories(storeSlug),
+    getStoreCatalogCategories(storeSlug),
     searchParams,
   ]);
   const category = categories.find(({ slug }) => slug === categorySlug);
@@ -23,8 +25,8 @@ export default async function CategoryPage({
   return (
     <StorefrontCatalog
       storeSlug={storeSlug}
-      categories={categories}
-      activePage={category}
+      categories={catalogCategories}
+      legacyPage
       title={category.name}
     >
       {typeof category.description === 'string' && category.description && (

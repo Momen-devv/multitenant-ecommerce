@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StoreCommentModeration } from '@/comments/store-comment-moderation';
-import { listCategories } from '@/dashboard/load-categories';
 import { ProductEditor } from '@/dashboard/product-editor';
 import { DashboardShell } from '@/dashboard/shell';
 import { ApiError } from '@/lib/api/client';
@@ -83,9 +82,9 @@ export default async function ProductEditorPage({
     );
   }
 
-  const [profile, categories, details] = await Promise.all([
+  const [profile, catalog, details] = await Promise.all([
     api.request('/api/v1/stores/me', 'get'),
-    listCategories(api, storeId),
+    api.request('/api/v1/catalog', 'get'),
     creating
       ? null
       : api.request('/api/v1/products/{productId}', 'get', {
@@ -100,6 +99,7 @@ export default async function ProductEditorPage({
   const store = profile.body.data;
   const product = details?.body.data ?? null;
   if (
+    !catalog.body.data ||
     !store ||
     store.id !== storeId ||
     (!creating && product?.storeId !== storeId)
@@ -119,7 +119,7 @@ export default async function ProductEditorPage({
         key={`${store.id}/${productId}`}
         product={product}
         store={store}
-        categories={categories}
+        catalog={catalog.body.data}
       />
     </DashboardShell>
   );

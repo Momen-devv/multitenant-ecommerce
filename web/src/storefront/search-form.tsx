@@ -10,6 +10,7 @@ export function SearchForm({
   query = '',
   storeSlug,
   storeName,
+  catalogCategory,
   compact = false,
   autoFocus = false,
   onSearch,
@@ -17,15 +18,18 @@ export function SearchForm({
   query?: string;
   storeSlug?: string;
   storeName?: string;
+  catalogCategory?: { name: string; slug: string };
   compact?: boolean;
   autoFocus?: boolean;
   onSearch?: () => void;
 }) {
-  const label = storeSlug
-    ? storeName
-      ? `Search ${storeName}`
-      : 'Search this store'
-    : 'Search all products';
+  const label = catalogCategory
+    ? `Search in ${catalogCategory.name}`
+    : storeSlug
+      ? storeName
+        ? `Search ${storeName}`
+        : 'Search this store'
+      : 'Search all products';
 
   return (
     <Form
@@ -43,6 +47,13 @@ export function SearchForm({
         onSearch?.();
       }}
     >
+      {catalogCategory && (
+        <input
+          type="hidden"
+          name="catalogCategory"
+          value={catalogCategory.slug}
+        />
+      )}
       <div className="relative min-w-0 flex-1">
         {compact ? (
           <button
