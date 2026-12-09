@@ -1,15 +1,21 @@
+const storeManagementLink = {
+  name: 'Store management',
+  href: '/manage',
+} as const;
+
+export const accountProfilePath = '/account/profile';
+
 export const dashboardLinks = [
   { name: 'Analyses', href: '/admin/analysis' },
   { name: 'Analyses', href: '/manage/analysis' },
-  { name: 'Account', href: '/account' },
-  { name: 'Profile', href: '/account/profile' },
+  { name: 'Profile', href: accountProfilePath },
   { name: 'Security', href: '/account/security' },
   { name: 'Saved addresses', href: '/account/addresses' },
   { name: 'Orders', href: '/account/orders' },
   { name: 'Checkouts', href: '/account/checkouts' },
   { name: 'Invitations', href: '/account/invitations' },
   { name: 'Notifications', href: '/account/notifications' },
-  { name: 'Store management', href: '/manage' },
+  storeManagementLink,
   { name: 'Billing', href: '/manage/billing' },
   { name: 'Store orders', href: '/manage/orders' },
   { name: 'Products', href: '/manage/products' },
@@ -30,6 +36,7 @@ export const dashboardLinks = [
 
 export type DashboardPath = (typeof dashboardLinks)[number]['href'];
 
-export const storefrontWorkspaceLinks = dashboardLinks.filter(
-  ({ href }) => href === '/account' || href === '/manage',
-);
+export const storefrontWorkspaceLinks = [
+  { name: 'Account', href: accountProfilePath },
+  storeManagementLink,
+] as const;

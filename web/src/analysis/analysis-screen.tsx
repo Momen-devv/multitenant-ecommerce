@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/dashboard/ui/button';
 import { api, ApiError, getSessionChangeChannel } from '@/lib/api/client';
+import { accountProfilePath } from '@/lib/navigation';
 import {
   adminTabs,
   analysisHref,
@@ -509,11 +510,11 @@ export function AnalysisScreen({
                 : 'Your access to this report changed.'}
             </p>
             <Link
-              href={owner ? '/manage' : '/account'}
+              href={owner ? '/manage' : accountProfilePath}
               prefetch={false}
               className={textLink}
             >
-              {owner ? 'Open store management' : 'Open your account'}
+              {owner ? 'Open store management' : 'Open your profile'}
             </Link>
           </div>
         ) : navigating || (pending && !details) ? (

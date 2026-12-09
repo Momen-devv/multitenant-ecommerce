@@ -17,7 +17,6 @@ export function DashboardShell({
 }) {
   const { store, myStores } = access;
   const visible = {
-    '/account': true,
     '/account/profile': true,
     '/account/security': true,
     '/account/addresses': true,

@@ -31,7 +31,6 @@ import {
 } from './ui/sidebar';
 
 const icons = {
-  '/account': User,
   '/account/profile': User,
   '/account/security': Shield,
   '/account/addresses': MapPin,

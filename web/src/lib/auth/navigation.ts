@@ -1,4 +1,6 @@
-const defaultReturnPath = '/account';
+import { accountProfilePath } from '../navigation';
+
+const defaultReturnPath = accountProfilePath;
 
 export function getReturnPath(value: string | string[] | undefined) {
   if (
