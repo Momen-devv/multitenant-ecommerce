@@ -1,17 +1,16 @@
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import {
-  getMarketplaceCategories,
   getMarketplaceProducts,
   getMarketplaceStores,
 } from '@/storefront/marketplace';
 import { ProductGrid } from '@/storefront/product-grid';
 import { StoreGrid } from '@/storefront/store-grid';
+import { Button } from '@/storefront/ui/button';
 
 export default async function HomePage() {
-  const [stores, categories, arrivals] = await Promise.all([
-    getMarketplaceStores(4).catch(() => null),
-    getMarketplaceCategories().catch(() => null),
+  const [stores, arrivals] = await Promise.all([
+    getMarketplaceStores(4, 0, 'featured').catch(() => null),
     getMarketplaceProducts(4).catch(() => null),
   ]);
 
@@ -24,25 +23,25 @@ export default async function HomePage() {
         <p className="mx-auto mt-4 max-w-lg text-base text-pretty text-muted-foreground sm:text-lg">
           Discover products from independent sellers and shop their storefronts.
         </p>
-        {!!categories?.length && (
-          <nav
-            aria-label="Shop by category"
-            className="mt-6 flex flex-wrap justify-center gap-2"
-          >
-            {categories.map(({ slug, name }) => (
-              <Link
-                key={slug}
-                href={{ pathname: '/products', query: { category: slug } }}
-                className="rounded-full border border-[#ddd5c7] bg-white px-4 py-2 text-sm font-medium hover:border-foreground hover:bg-[#eeebe4]"
-              >
-                {name}
-              </Link>
-            ))}
-          </nav>
-        )}
+        <Button asChild size="lg" className="mt-6">
+          <Link href="/products">
+            Browse products <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
       </section>
 
       <div className="mx-auto max-w-[1440px] space-y-10 px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
+        {!!arrivals?.items.length && (
+          <section aria-labelledby="new-arrivals">
+            <h2
+              id="new-arrivals"
+              className="text-2xl font-bold tracking-tight sm:text-3xl"
+            >
+              New arrivals
+            </h2>
+            <ProductGrid products={arrivals.items} headingLevel="h3" />
+          </section>
+        )}
         <section aria-labelledby="featured-stores">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
             <h2
@@ -69,17 +68,25 @@ export default async function HomePage() {
             </p>
           )}
         </section>
-        {!!arrivals?.items.length && (
-          <section aria-labelledby="new-arrivals" className="border-t pt-8">
+        <section
+          aria-labelledby="sell-on-marketplace"
+          className="flex flex-col items-start gap-4 rounded-2xl border bg-[#f6f3ec] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7"
+        >
+          <div>
             <h2
-              id="new-arrivals"
-              className="text-2xl font-bold tracking-tight sm:text-3xl"
+              id="sell-on-marketplace"
+              className="text-xl font-semibold tracking-tight sm:text-2xl"
             >
-              New arrivals
+              Sell on the marketplace
             </h2>
-            <ProductGrid products={arrivals.items} headingLevel="h3" />
-          </section>
-        )}
+            <p className="mt-1 text-sm text-muted-foreground">
+              Create a storefront and reach shoppers browsing the marketplace.
+            </p>
+          </div>
+          <Button asChild size="lg" variant="outline" className="shrink-0">
+            <Link href="/manage">Open a store</Link>
+          </Button>
+        </section>
       </div>
     </>
   );

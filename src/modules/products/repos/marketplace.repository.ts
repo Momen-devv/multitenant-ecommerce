@@ -26,7 +26,7 @@ export class MarketplaceRepository {
     @Inject(DATABASE) private readonly db: NodePgDatabase<typeof schema>,
   ) {}
 
-  async listStores(offset: number, limit: number) {
+  async listStores(offset: number, limit: number, featured = false) {
     const catalogImage = this.db
       .select({ url: productImages.publicUrl })
       .from(products)
@@ -61,18 +61,22 @@ export class MarketplaceRepository {
       .from(products)
       .where(and(eq(products.storeId, store.id), this.publishedProduct()));
 
+    const imageUrl = sql<
+      string | null
+    >`coalesce((${catalogImage}), ${store.logo})`;
+    const order = [desc(exists(hasProducts))];
+    if (featured) order.push(desc(sql`${imageUrl} is not null`));
+
     return this.db
       .select({
         slug: store.slug,
         name: store.name,
-        imageUrl: sql<
-          string | null
-        >`coalesce((${catalogImage}), ${store.logo})`,
+        imageUrl,
         category: sql<string | null>`(${category})`,
       })
       .from(store)
       .where(eq(store.status, StoreStatus.ACTIVE))
-      .orderBy(desc(exists(hasProducts)), asc(store.name), asc(store.id))
+      .orderBy(...order, asc(store.name), asc(store.id))
       .offset(offset)
       .limit(limit);
   }

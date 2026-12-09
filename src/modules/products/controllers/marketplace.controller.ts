@@ -4,8 +4,8 @@ import { seconds, Throttle } from '@nestjs/throttler';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import { ApiSuccessResponse } from '@/common/decorators';
 import {
-  MarketplaceBrowseQueryDto,
   MarketplaceProductsQueryDto,
+  MarketplaceStoresQueryDto,
 } from '../dto/request/marketplace-browse-query.dto';
 import {
   MarketplaceCategoriesDto,
@@ -32,9 +32,13 @@ export class MarketplaceController {
     model: MarketplaceStoresDto,
   })
   async stores(
-    @Query() { offset = 0, limit = 20 }: MarketplaceBrowseQueryDto,
+    @Query() { offset = 0, limit = 20, sort }: MarketplaceStoresQueryDto,
   ): Promise<MarketplaceStoresDto> {
-    const stores = await this.marketplace.listStores(offset, limit + 1);
+    const stores = await this.marketplace.listStores(
+      offset,
+      limit + 1,
+      sort === 'featured',
+    );
     return {
       items: stores.slice(0, limit),
       nextOffset: nextOffset(offset, limit, stores.length),

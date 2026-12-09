@@ -2,10 +2,14 @@ import 'server-only';
 
 import { getServerApi } from '@/lib/api/server';
 
-export async function getMarketplaceStores(limit: number, offset = 0) {
+export async function getMarketplaceStores(
+  limit: number,
+  offset = 0,
+  sort?: 'featured',
+) {
   const api = await getServerApi();
   const { body } = await api.request('/api/v1/marketplace/stores', 'get', {
-    query: { limit, offset },
+    query: { limit, offset, sort },
   });
   return body.data;
 }

@@ -5786,6 +5786,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                sort?: "featured";
             };
             header?: never;
             path?: never;

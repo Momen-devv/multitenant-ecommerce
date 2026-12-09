@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   Matches,
@@ -25,6 +26,13 @@ export class MarketplaceBrowseQueryDto {
   @Min(1)
   @Max(40)
   limit?: number;
+}
+
+export class MarketplaceStoresQueryDto extends MarketplaceBrowseQueryDto {
+  @ApiPropertyOptional({ enum: ['featured'] })
+  @IsOptional()
+  @IsIn(['featured'])
+  sort?: 'featured';
 }
 
 export class MarketplaceProductsQueryDto extends MarketplaceBrowseQueryDto {
