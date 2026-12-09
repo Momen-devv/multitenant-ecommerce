@@ -15,6 +15,8 @@ import {
 } from '@/dashboard/ui/table';
 import { getServerApi } from '@/lib/api/server';
 import { ApiError } from '@/lib/api/client';
+import { AuditEvents, AuditPagination } from '@/platform-audit/audit-events';
+import { auditCursor } from '@/platform-audit/display';
 import { CopyStoreSlug } from '@/platform-stores/copy-store-slug';
 import { storesPath, storeFilters } from '@/platform-stores/display';
 import { StoreLifecycleControls } from '@/platform-stores/lifecycle-controls';
@@ -42,7 +44,8 @@ export default async function PlatformStorePage({
   const query = await searchParams;
   const subscriptionId =
     typeof query.subscriptionId === 'string' ? query.subscriptionId : undefined;
-  const [store, members, summary, subscription] =
+  const historyBefore = auditCursor(query.historyBefore);
+  const [store, members, summary, subscription, history] =
     await readPlatformStores(async () => {
       const responses = await Promise.all([
         api.request('/api/v1/platform/stores/{storeId}', 'get', options),
@@ -77,15 +80,27 @@ export default async function PlatformStorePage({
                 ),
               }))
           : undefined,
+        api
+          .request('/api/v1/platform/audit', 'get', {
+            query: { storeId, before: historyBefore },
+          })
+          .then(({ body }) => body.data)
+          .catch(() => undefined),
       ]);
       return [
         responses[0].body.data,
         responses[1].body.data,
         responses[2].body.data,
         responses[3],
+        responses[4],
       ] as const;
     });
   const filters = storeFilters(query);
+  const historyHref = (cursor?: string) => ({
+    pathname: `${storesPath}/${storeId}`,
+    query: { ...query, historyBefore: cursor },
+    hash: 'status-history',
+  });
 
   return (
     <DashboardShell access={access}>
@@ -159,6 +174,28 @@ export default async function PlatformStorePage({
           />
         </SettingsCard>
         {subscription && <StoreSubscription {...subscription} />}
+        <SettingsCard labelledBy="status-history">
+          <h2 id="status-history" className="scroll-mt-4 text-lg font-semibold">
+            Status history
+          </h2>
+          {history ? (
+            <>
+              <AuditEvents items={history.items} storeHistory />
+              <AuditPagination
+                latest={historyBefore ? historyHref() : undefined}
+                older={
+                  history.nextCursor
+                    ? historyHref(history.nextCursor)
+                    : undefined
+                }
+              />
+            </>
+          ) : (
+            <p className="mt-3 text-sm text-gray-600">
+              Status history is temporarily unavailable.
+            </p>
+          )}
+        </SettingsCard>
         <SettingsCard labelledBy="membership">
           <h2 id="membership" className="text-lg font-semibold">
             Membership

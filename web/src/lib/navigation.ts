@@ -22,6 +22,7 @@ export const dashboardLinks = [
   { name: 'Payments', href: '/manage/settings/payments' },
   { name: 'Platform users', href: '/admin/users' },
   { name: 'Platform stores', href: '/admin/stores' },
+  { name: 'Audit log', href: '/admin/audit' },
   { name: 'Platform plans', href: '/admin/plans' },
   { name: 'Platform catalog', href: '/admin/catalog' },
   { name: 'Platform assistant', href: '/admin/assistant' },

@@ -35,6 +35,11 @@ describe('PlatformUsersService', () => {
     countPlatformSuperAdmins: jest.fn(),
   };
   const logger = { log: jest.fn(), error: jest.fn() };
+  const audit = {
+    recordUserAction: jest.fn((_entry: unknown, operation: () => unknown) =>
+      operation(),
+    ),
+  };
   const headers = { cookie: 'mte.session_token=signed-token' };
   let service: PlatformUsersService;
 
@@ -57,10 +62,14 @@ describe('PlatformUsersService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    audit.recordUserAction.mockImplementation((_entry, operation) =>
+      operation(),
+    );
     service = new PlatformUsersService(
       { api: authApi } as never,
       userRepository,
       logger as never,
+      audit as never,
     );
   });
 

@@ -12,6 +12,7 @@ import { isAPIError } from 'better-auth/api';
 import type { Auth } from '@/modules/auth/config/auth';
 import { AuthRole } from '@/common/enums';
 import { LoggerService } from '@/infrastructure/logger/logger.service';
+import { PlatformAuditService } from '@/modules/audit/services/platform-audit.service';
 import { USER_REPOSITORY, type IUserRepository } from '../interfaces/repos';
 
 type NodeHeaders = Record<string, string>;
@@ -23,6 +24,7 @@ export class PlatformImpersonationService {
     @Inject(USER_REPOSITORY)
     private readonly userRepository: IUserRepository,
     private readonly logger: LoggerService,
+    private readonly platformAudit: PlatformAuditService,
   ) {}
 
   async startImpersonation(
@@ -44,15 +46,20 @@ export class PlatformImpersonationService {
       );
     }
 
-    const result = await this.callAuth(() =>
-      this.authService.api.impersonateUser({
-        body: { userId: targetUserId },
-        headers: fromNodeHeaders(headers),
-        returnHeaders: true,
-      }),
+    const action = 'platform_user.impersonated';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId, reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.impersonateUser({
+            body: { userId: targetUserId },
+            headers: fromNodeHeaders(headers),
+            returnHeaders: true,
+          }),
+        ),
     );
 
-    this.audit('platform_user.impersonated', actorId, targetUserId, reason, {
+    this.audit(action, actorId, targetUserId, reason, {
       ipAddress: this.getIpAddress(headers),
     });
 
@@ -65,21 +72,28 @@ export class PlatformImpersonationService {
     };
   }
 
-  async stopImpersonation(impersonatedUserId: string, headers: NodeHeaders) {
-    const result = await this.callAuth(() =>
-      this.authService.api.stopImpersonating({
-        headers: fromNodeHeaders(headers),
-        returnHeaders: true,
-      }),
+  async stopImpersonation(
+    impersonatedUserId: string,
+    actorId: string,
+    headers: NodeHeaders,
+  ) {
+    const action = 'platform_user.impersonation_stopped';
+    const reason = 'Impersonation session ended';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: impersonatedUserId, reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.stopImpersonating({
+            headers: fromNodeHeaders(headers),
+            returnHeaders: true,
+          }),
+        ),
+      ({ response }) => ({ actorId: response.user.id }),
     );
 
-    this.audit(
-      'platform_user.impersonation_stopped',
-      result.response.user.id,
-      impersonatedUserId,
-      'Impersonation session ended',
-      { ipAddress: this.getIpAddress(headers) },
-    );
+    this.audit(action, result.response.user.id, impersonatedUserId, reason, {
+      ipAddress: this.getIpAddress(headers),
+    });
 
     return {
       headers: result.headers,

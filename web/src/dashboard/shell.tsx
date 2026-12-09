@@ -41,6 +41,7 @@ export function DashboardShell({
     '/admin/analysis': access.isSuperAdmin && analysisEnabled('admin'),
     '/admin/users': access.isSuperAdmin,
     '/admin/stores': access.isSuperAdmin,
+    '/admin/audit': access.isSuperAdmin,
     '/admin/plans': access.isSuperAdmin,
     '/admin/catalog': access.isSuperAdmin,
     '/admin/assistant': access.isSuperAdmin,

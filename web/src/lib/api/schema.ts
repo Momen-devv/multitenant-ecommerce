@@ -914,6 +914,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List platform audit events */
+        get: operations["PlatformAuditController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/catalog/categories": {
         parameters: {
             query?: never;
@@ -4178,6 +4195,34 @@ export interface components {
              */
             rememberMe: boolean;
         };
+        PlatformAuditEventDto: {
+            /** @enum {string} */
+            action: "platform_user.created" | "platform_user.updated" | "platform_user.role_changed" | "platform_user.banned" | "platform_user.unbanned" | "platform_user.session_revoked" | "platform_user.sessions_revoked" | "platform_user.deactivated" | "platform_user.reactivated" | "platform_user.password_reset_requested" | "platform_user.impersonated" | "platform_user.impersonation_stopped" | "store.closed" | "store.suspended" | "store.reactivated";
+            /** @enum {string} */
+            actorAuthority: "platform_super_admin" | "store_owner";
+            actorId: string | null;
+            actorName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            newRole: string | null;
+            /** @enum {string|null} */
+            newStatus: "active" | "owner_closed" | "platform_suspended" | null;
+            /** @enum {string} */
+            outcome: "pending" | "completed" | "unconfirmed";
+            previousRole: string | null;
+            /** @enum {string|null} */
+            previousStatus: "active" | "owner_closed" | "platform_suspended" | null;
+            reason: string;
+            targetId: string | null;
+            targetName: string | null;
+            /** @enum {string} */
+            targetType: "store" | "user";
+        };
+        PlatformAuditPageDto: {
+            items: components["schemas"]["PlatformAuditEventDto"][];
+            nextCursor: string | null;
+        };
         PlatformUserReasonDto: {
             /** @description Reason for this administrative action */
             reason: string;
@@ -6763,6 +6808,34 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"] & {
                         /** @example 403 */
                         statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
+    PlatformAuditController_list_v1: {
+        parameters: {
+            query?: {
+                action?: "platform_user.created" | "platform_user.updated" | "platform_user.role_changed" | "platform_user.banned" | "platform_user.unbanned" | "platform_user.session_revoked" | "platform_user.sessions_revoked" | "platform_user.deactivated" | "platform_user.reactivated" | "platform_user.password_reset_requested" | "platform_user.impersonated" | "platform_user.impersonation_stopped" | "store.closed" | "store.suspended" | "store.reactivated";
+                before?: string;
+                from?: string;
+                storeId?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform audit events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["PlatformAuditPageDto"];
                     };
                 };
             };

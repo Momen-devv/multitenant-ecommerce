@@ -13,6 +13,7 @@ import { isAPIError } from 'better-auth/api';
 import type { Auth } from '@/modules/auth/config/auth';
 import { AuthRole } from '@/common/enums';
 import { LoggerService } from '@/infrastructure/logger/logger.service';
+import { PlatformAuditService } from '@/modules/audit/services/platform-audit.service';
 import { USER_REPOSITORY, type IUserRepository } from '../interfaces/repos';
 import type {
   BanPlatformUserDto,
@@ -32,6 +33,7 @@ export class PlatformUsersService {
     @Inject(USER_REPOSITORY)
     private readonly userRepository: IUserRepository,
     private readonly logger: LoggerService,
+    private readonly platformAudit: PlatformAuditService,
   ) {}
 
   async listUsers(query: ListPlatformUsersDto, headers: NodeHeaders) {
@@ -65,19 +67,25 @@ export class PlatformUsersService {
     actorId: string,
     headers: NodeHeaders,
   ) {
-    const result = await this.callAuth(() =>
-      this.authService.api.createUser({
-        body: {
-          email: dto.email,
-          name: dto.name,
-          password: dto.password,
-          role: dto.role,
-        },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.created';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, reason: dto.reason, newRole: dto.role },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.createUser({
+            body: {
+              email: dto.email,
+              name: dto.name,
+              password: dto.password,
+              role: dto.role,
+            },
+            headers: fromNodeHeaders(headers),
+          }),
+        ),
+      ({ user }) => ({ targetUserId: user.id }),
     );
 
-    this.audit('platform_user.created', actorId, result.user.id, dto.reason, {
+    this.audit(action, actorId, result.user.id, dto.reason, {
       role: dto.role,
       email: dto.email,
       ipAddress: this.getIpAddress(headers),
@@ -101,14 +109,19 @@ export class PlatformUsersService {
       ...(dto.name !== undefined && { name: dto.name }),
       ...(dto.email !== undefined && { email: dto.email }),
     };
-    const result = await this.callAuth(() =>
-      this.authService.api.adminUpdateUser({
-        body: { userId, data },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.updated';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: userId, reason: dto.reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.adminUpdateUser({
+            body: { userId, data },
+            headers: fromNodeHeaders(headers),
+          }),
+        ),
     );
 
-    this.audit('platform_user.updated', actorId, userId, dto.reason, {
+    this.audit(action, actorId, userId, dto.reason, {
       before: { name: existing.name, email: existing.email },
       after: data,
       ipAddress: this.getIpAddress(headers),
@@ -136,14 +149,26 @@ export class PlatformUsersService {
       await this.ensureAnotherPlatformSuperAdminExists();
     }
 
-    const result = await this.callAuth(() =>
-      this.authService.api.setRole({
-        body: { userId, role: dto.role },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.role_changed';
+    const result = await this.platformAudit.recordUserAction(
+      {
+        action,
+        actorId,
+        targetUserId: userId,
+        reason: dto.reason,
+        previousRole: existing.role,
+        newRole: dto.role,
+      },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.setRole({
+            body: { userId, role: dto.role },
+            headers: fromNodeHeaders(headers),
+          }),
+        ),
     );
 
-    this.audit('platform_user.role_changed', actorId, userId, dto.reason, {
+    this.audit(action, actorId, userId, dto.reason, {
       before: { role: existing.role },
       after: { role: dto.role },
       ipAddress: this.getIpAddress(headers),
@@ -160,18 +185,23 @@ export class PlatformUsersService {
   ) {
     await this.assertCanDisableUser(userId, actorId);
 
-    const result = await this.callAuth(() =>
-      this.authService.api.banUser({
-        body: {
-          userId,
-          banReason: dto.reason,
-          banExpiresIn: dto.expiresIn,
-        },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.banned';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: userId, reason: dto.reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.banUser({
+            body: {
+              userId,
+              banReason: dto.reason,
+              banExpiresIn: dto.expiresIn,
+            },
+            headers: fromNodeHeaders(headers),
+          }),
+        ),
     );
 
-    this.audit('platform_user.banned', actorId, userId, dto.reason, {
+    this.audit(action, actorId, userId, dto.reason, {
       expiresIn: dto.expiresIn ?? null,
       ipAddress: this.getIpAddress(headers),
     });
@@ -186,14 +216,19 @@ export class PlatformUsersService {
     headers: NodeHeaders,
   ) {
     await this.requireUser(userId);
-    const result = await this.callAuth(() =>
-      this.authService.api.unbanUser({
-        body: { userId },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.unbanned';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: userId, reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.unbanUser({
+            body: { userId },
+            headers: fromNodeHeaders(headers),
+          }),
+        ),
     );
 
-    this.audit('platform_user.unbanned', actorId, userId, reason, {
+    this.audit(action, actorId, userId, reason, {
       ipAddress: this.getIpAddress(headers),
     });
 
@@ -234,14 +269,19 @@ export class PlatformUsersService {
       throw new NotFoundException('User session not found');
     }
 
-    const result = await this.callAuth(() =>
-      this.authService.api.revokeUserSession({
-        body: { sessionToken: session.token },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.session_revoked';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: userId, reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.revokeUserSession({
+            body: { sessionToken: session.token },
+            headers: fromNodeHeaders(headers),
+          }),
+        ),
     );
 
-    this.audit('platform_user.session_revoked', actorId, userId, reason, {
+    this.audit(action, actorId, userId, reason, {
       sessionId,
       ipAddress: this.getIpAddress(headers),
     });
@@ -256,14 +296,19 @@ export class PlatformUsersService {
     headers: NodeHeaders,
   ) {
     await this.requireUser(userId);
-    const result = await this.callAuth(() =>
-      this.authService.api.revokeUserSessions({
-        body: { userId },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.sessions_revoked';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: userId, reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.revokeUserSessions({
+            body: { userId },
+            headers: fromNodeHeaders(headers),
+          }),
+        ),
     );
 
-    this.audit('platform_user.sessions_revoked', actorId, userId, reason, {
+    this.audit(action, actorId, userId, reason, {
       ipAddress: this.getIpAddress(headers),
     });
 
@@ -281,46 +326,52 @@ export class PlatformUsersService {
       throw new ConflictException('User is already deactivated');
     }
 
-    await this.callAuth(() =>
-      this.authService.api.adminUpdateUser({
-        body: {
-          userId,
-          data: { isActive: false, deactivatedAt: new Date() },
-        },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.deactivated';
+    await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: userId, reason },
+      async () => {
+        await this.callAuth(() =>
+          this.authService.api.adminUpdateUser({
+            body: {
+              userId,
+              data: { isActive: false, deactivatedAt: new Date() },
+            },
+            headers: fromNodeHeaders(headers),
+          }),
+        );
+
+        try {
+          await this.callAuth(() =>
+            this.authService.api.revokeUserSessions({
+              body: { userId },
+              headers: fromNodeHeaders(headers),
+            }),
+          );
+        } catch (error) {
+          await this.authService.api
+            .adminUpdateUser({
+              body: {
+                userId,
+                data: {
+                  isActive: existing.isActive,
+                  deactivatedAt: existing.deactivatedAt,
+                },
+              },
+              headers: fromNodeHeaders(headers),
+            })
+            .catch((rollbackError) =>
+              this.logger.error(
+                'Failed to roll back platform user deactivation',
+                rollbackError,
+                PlatformUsersService.name,
+              ),
+            );
+          throw error;
+        }
+      },
     );
 
-    try {
-      await this.callAuth(() =>
-        this.authService.api.revokeUserSessions({
-          body: { userId },
-          headers: fromNodeHeaders(headers),
-        }),
-      );
-    } catch (error) {
-      await this.authService.api
-        .adminUpdateUser({
-          body: {
-            userId,
-            data: {
-              isActive: existing.isActive,
-              deactivatedAt: existing.deactivatedAt,
-            },
-          },
-          headers: fromNodeHeaders(headers),
-        })
-        .catch((rollbackError) =>
-          this.logger.error(
-            'Failed to roll back platform user deactivation',
-            rollbackError,
-            PlatformUsersService.name,
-          ),
-        );
-      throw error;
-    }
-
-    this.audit('platform_user.deactivated', actorId, userId, reason, {
+    this.audit(action, actorId, userId, reason, {
       ipAddress: this.getIpAddress(headers),
     });
 
@@ -338,14 +389,19 @@ export class PlatformUsersService {
       throw new ConflictException('User is already active');
     }
 
-    const result = await this.callAuth(() =>
-      this.authService.api.adminUpdateUser({
-        body: { userId, data: { isActive: true, deactivatedAt: null } },
-        headers: fromNodeHeaders(headers),
-      }),
+    const action = 'platform_user.reactivated';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: userId, reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.adminUpdateUser({
+            body: { userId, data: { isActive: true, deactivatedAt: null } },
+            headers: fromNodeHeaders(headers),
+          }),
+        ),
     );
 
-    this.audit('platform_user.reactivated', actorId, userId, reason, {
+    this.audit(action, actorId, userId, reason, {
       ipAddress: this.getIpAddress(headers),
     });
 
@@ -359,19 +415,20 @@ export class PlatformUsersService {
     headers: NodeHeaders,
   ) {
     const user = await this.requireUser(userId);
-    const result = await this.callAuth(() =>
-      this.authService.api.requestPasswordReset({
-        body: { email: user.email },
-      }),
+    const action = 'platform_user.password_reset_requested';
+    const result = await this.platformAudit.recordUserAction(
+      { action, actorId, targetUserId: userId, reason: dto.reason },
+      () =>
+        this.callAuth(() =>
+          this.authService.api.requestPasswordReset({
+            body: { email: user.email },
+          }),
+        ),
     );
 
-    this.audit(
-      'platform_user.password_reset_requested',
-      actorId,
-      userId,
-      dto.reason,
-      { ipAddress: this.getIpAddress(headers) },
-    );
+    this.audit(action, actorId, userId, dto.reason, {
+      ipAddress: this.getIpAddress(headers),
+    });
 
     return result;
   }

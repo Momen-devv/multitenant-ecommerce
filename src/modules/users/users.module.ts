@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PlatformAuditModule } from '@/modules/audit/platform-audit.module';
 import { UsersService } from './services/users.service';
 import { UsersController } from './controllers/users.controller';
 import { StorageModule } from '@/infrastructure/storage/storage.module';
@@ -21,7 +22,7 @@ import { AddressesService } from './services/addresses.service';
 import { UserAddressesRepository } from './repos/user-addresses.repository';
 import { USER_ADDRESSES_REPOSITORY } from './interfaces/repos';
 @Module({
-  imports: [StorageModule],
+  imports: [StorageModule, PlatformAuditModule],
   providers: [
     UsersService,
     AccountService,
