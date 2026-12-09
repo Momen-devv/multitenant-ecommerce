@@ -32,6 +32,13 @@ export class MarketplaceSearchFiltersDto {
 
   @ApiProperty({ type: [CatalogOptionDto] })
   options!: CatalogOptionDto[];
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Highest USD variant price in cents before filters',
+  })
+  highestPrice!: number | null;
 }
 
 export class MarketplaceProductSearchResponseDto extends PublicProductSearchResponseDto {

@@ -16,6 +16,7 @@ import type { MarketplaceSearchFiltersDto } from '../dto/response/product-search
 type SearchPage = {
   categories: MarketplaceSearchFiltersDto['categories'];
   options: MarketplaceSearchFiltersDto['options'];
+  highestPrice: MarketplaceSearchFiltersDto['highestPrice'];
   total: number;
   matches: { id: string; price: number; compareAtPrice: number | null }[];
 };
@@ -40,7 +41,13 @@ export class MarketplaceSearchRepository {
     }: MarketplaceProductSearchQueryDto,
   ): Promise<SearchPage> {
     if (!ids.length)
-      return { total: 0, matches: [], categories: [], options: [] };
+      return {
+        total: 0,
+        matches: [],
+        categories: [],
+        options: [],
+        highestPrice: null,
+      };
 
     const valueIds = [...new Set(values?.split(',') ?? [])];
     const order = {
@@ -124,6 +131,7 @@ export class MarketplaceSearchRepository {
       )
       select
         (select count(*)::int from matched) as total,
+        (select max(usd_price) from variants) as "highestPrice",
         coalesce((select jsonb_agg(
           jsonb_build_object('id', id, 'price', price, 'compareAtPrice', compare_at_price)
           order by ${order}

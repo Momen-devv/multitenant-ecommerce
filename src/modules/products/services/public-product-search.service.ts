@@ -71,7 +71,7 @@ export class PublicProductSearchService {
     const ids = (await this.findIds(q, 0, PRODUCT_SEARCH_WINDOW)).filter((id) =>
       isUUID(id),
     );
-    const { matches, total, categories, options } =
+    const { matches, total, categories, options, highestPrice } =
       await this.marketplaceProducts.search(ids, query);
     const cards = await this.products.findPublishedSearchCards(
       matches.map(({ id }) => id),
@@ -80,7 +80,7 @@ export class PublicProductSearchService {
     return {
       items: cards.map((card) => ({ ...card, ...prices.get(card.id) })),
       total,
-      filters: { categories, options },
+      filters: { categories, options, highestPrice },
       nextOffset: offset + limit < total ? offset + limit : null,
     };
   }

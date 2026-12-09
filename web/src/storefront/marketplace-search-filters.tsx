@@ -1,5 +1,6 @@
 'use client';
 
+import { Slider } from '@base-ui/react/slider';
 import { SlidersHorizontal, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -110,7 +111,24 @@ function FilterForm({
   const [values, setValues] = useState(() =>
     withoutPatternValues(selected.values?.split(',') ?? [], facets.options),
   );
-  const [error, setError] = useState('');
+  const highestPrice = Math.max(
+    1000,
+    facets.highestPrice ?? 0,
+    (selected.minPrice ?? 0) + 1,
+    (selected.maxPrice ?? 0) + 1,
+  );
+  const priceCeiling = Math.min(
+    maxPrice,
+    Math.ceil(highestPrice / 1000) * 1000,
+  );
+  const [priceRange, setPriceRange] = useState(() => [
+    selected.minPrice ?? 0,
+    selected.maxPrice ?? priceCeiling,
+  ]);
+  const showPrice =
+    facets.highestPrice != null ||
+    selected.minPrice !== undefined ||
+    selected.maxPrice !== undefined;
   const priority = (name: string) =>
     /\bsize\b/i.test(name) ? 0 : /\bcolou?r\b/i.test(name) ? 1 : 2;
   const options = facets.options
@@ -119,29 +137,14 @@ function FilterForm({
       (a, b) =>
         priority(a.name) - priority(b.name) || a.name.localeCompare(b.name),
     );
-  const inputClass =
-    'min-w-0 w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm';
-
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const min = data.get('minPrice');
-    const max = data.get('maxPrice');
-    const minPrice = min ? Math.round(Number(min) * 100) : undefined;
-    const maxPrice = max ? Math.round(Number(max) * 100) : undefined;
-    if (
-      minPrice !== undefined &&
-      maxPrice !== undefined &&
-      minPrice > maxPrice
-    ) {
-      setError('Minimum price must be less than or equal to maximum price.');
-      return;
-    }
-    setError('');
+    const [min, max] = priceRange;
     onApply({
       category: category || undefined,
-      minPrice,
-      maxPrice,
+      minPrice: min > 0 ? min : undefined,
+      maxPrice: max < priceCeiling ? max : undefined,
       inStock: data.has('inStock') ? 'true' : undefined,
       values: values.join(',') || undefined,
       sort: selected.sort,
@@ -157,43 +160,48 @@ function FilterForm({
           onChange={setCategory}
         />
       )}
-      <fieldset
-        className="border-t border-border pt-4"
-        onChange={() => setError('')}
-      >
-        <legend className="sr-only">Price in US dollars</legend>
-        <p aria-hidden="true" className="mb-2 text-sm font-medium">
-          Price <span className="font-normal text-muted-foreground">(USD)</span>
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          {(['minPrice', 'maxPrice'] as const).map((key) => (
-            <label
-              key={key}
-              className="grid gap-1 text-xs text-muted-foreground"
-            >
-              {key === 'minPrice' ? 'Min' : 'Max'}
-              <input
-                className={inputClass}
-                name={key}
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max={maxPrice / 100}
-                step="0.01"
-                defaultValue={
-                  selected[key] === undefined ? '' : selected[key] / 100
-                }
-                aria-invalid={error ? true : undefined}
-              />
-            </label>
-          ))}
-        </div>
-        {error && (
-          <p role="alert" className="mt-2 text-xs text-destructive">
-            {error}
+      {showPrice && (
+        <fieldset className="border-t border-border pt-4">
+          <legend className="sr-only">Price in US dollars</legend>
+          <p aria-hidden="true" className="text-sm font-medium">
+            Price{' '}
+            <span className="font-normal text-muted-foreground">(USD)</span>
           </p>
-        )}
-      </fieldset>
+          <Slider.Root
+            min={0}
+            max={priceCeiling}
+            value={priceRange}
+            onValueChange={setPriceRange}
+            largeStep={Math.ceil(priceCeiling / 10000) * 100}
+            thumbAlignment="edge"
+            thumbCollisionBehavior="none"
+          >
+            <Slider.Control className="relative flex h-11 w-full touch-pan-y items-center">
+              <Slider.Track className="h-1.5 w-full rounded-full bg-input">
+                <Slider.Indicator className="rounded-full bg-foreground" />
+              </Slider.Track>
+              {(['Minimum price', 'Maximum price'] as const).map(
+                (label, index) => (
+                  <Slider.Thumb
+                    key={label}
+                    index={index}
+                    getAriaLabel={() => label}
+                    getAriaValueText={(_, value) => formatPrice(value, 'USD')}
+                    className="size-6 cursor-grab rounded-full border-2 border-foreground bg-background shadow-xs has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 active:cursor-grabbing"
+                  />
+                ),
+              )}
+            </Slider.Control>
+          </Slider.Root>
+          <div
+            aria-hidden="true"
+            className="flex justify-between gap-2 text-xs tabular-nums"
+          >
+            <span>{formatPrice(priceRange[0], 'USD')}</span>
+            <span>{formatPrice(priceRange[1], 'USD')}</span>
+          </div>
+        </fieldset>
+      )}
       <fieldset className="border-t border-border pt-4">
         <legend className="sr-only">Availability</legend>
         <p aria-hidden="true" className="mb-2 text-sm font-medium">

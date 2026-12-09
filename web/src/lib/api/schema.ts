@@ -3818,6 +3818,8 @@ export interface components {
         };
         MarketplaceSearchFiltersDto: {
             categories: components["schemas"]["SearchCategoryDto"][];
+            /** @description Highest USD variant price in cents before filters */
+            highestPrice: number | null;
             options: components["schemas"]["CatalogOptionDto"][];
         };
         MarketplaceStoreDto: {
