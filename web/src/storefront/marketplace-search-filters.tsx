@@ -5,6 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import type { components, operations } from '@/lib/api/schema';
+import { MarketplaceCategoryPicker } from './marketplace-category-picker';
+import {
+  isPatternOption,
+  withoutPatternValues,
+} from './marketplace-option-filters';
 import { formatPrice } from './product-display';
 import { Button } from './ui/button';
 import {
@@ -101,26 +106,19 @@ function FilterForm({
   selected: MarketplaceSearchFilters;
   onApply: (filters: MarketplaceSearchFilters) => void;
 }) {
-  const [values, setValues] = useState(selected.values?.split(',') ?? []);
+  const [category, setCategory] = useState(selected.category ?? '');
+  const [values, setValues] = useState(() =>
+    withoutPatternValues(selected.values?.split(',') ?? [], facets.options),
+  );
   const [error, setError] = useState('');
-  const choices = facets.categories
-    .map((category) => {
-      const path = [category.name];
-      let parent = facets.categories.find(({ id }) => id === category.parentId);
-      while (parent) {
-        path.unshift(parent.name);
-        const parentId = parent.parentId;
-        parent = facets.categories.find(({ id }) => id === parentId);
-      }
-      return { ...category, path };
-    })
-    .sort((a, b) => a.path.join(' / ').localeCompare(b.path.join(' / ')));
   const priority = (name: string) =>
     /\bsize\b/i.test(name) ? 0 : /\bcolou?r\b/i.test(name) ? 1 : 2;
-  const options = [...facets.options].sort(
-    (a, b) =>
-      priority(a.name) - priority(b.name) || a.name.localeCompare(b.name),
-  );
+  const options = facets.options
+    .filter((option) => !isPatternOption(option))
+    .sort(
+      (a, b) =>
+        priority(a.name) - priority(b.name) || a.name.localeCompare(b.name),
+    );
   const inputClass =
     'min-w-0 w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm';
 
@@ -141,7 +139,7 @@ function FilterForm({
     }
     setError('');
     onApply({
-      category: String(data.get('category') ?? '') || undefined,
+      category: category || undefined,
       minPrice,
       maxPrice,
       inStock: data.has('inStock') ? 'true' : undefined,
@@ -152,23 +150,12 @@ function FilterForm({
 
   return (
     <form onSubmit={apply} className="space-y-5">
-      {choices.length > 0 && (
-        <label className="grid gap-2 text-sm font-medium">
-          Category
-          <select
-            name="category"
-            className={inputClass}
-            defaultValue={selected.category}
-          >
-            <option value="">All categories</option>
-            {choices.map(({ slug, name, path }) => (
-              <option key={slug} value={slug}>
-                {'\u00a0\u00a0'.repeat(path.length - 1)}
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+      {facets.categories.length > 0 && (
+        <MarketplaceCategoryPicker
+          categories={facets.categories}
+          value={category}
+          onChange={setCategory}
+        />
       )}
       <fieldset
         className="border-t border-border pt-4"

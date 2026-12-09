@@ -2,7 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { catalogCategoryPath, type SharedCatalog } from '@/lib/shared-catalog';
+import type { SharedCatalog } from '@/lib/shared-catalog';
+import { MarketplaceCategoryPicker } from './marketplace-category-picker';
+import {
+  isPatternOption,
+  withoutPatternValues,
+} from './marketplace-option-filters';
 import { Button } from './ui/button';
 
 export function MarketplaceFilters({
@@ -16,7 +21,9 @@ export function MarketplaceFilters({
 }) {
   const router = useRouter();
   const [category, setCategory] = useState(initialCategory);
-  const [values, setValues] = useState(initialValues);
+  const [values, setValues] = useState(() =>
+    withoutPatternValues(initialValues, catalog.options),
+  );
   const categoriesById = new Map(
     catalog.categories.map((entry) => [entry.id, entry]),
   );
@@ -32,13 +39,9 @@ export function MarketplaceFilters({
       for (const id of entry.optionIds) optionIds.add(id);
     }
   }
-  const options = catalog.options.filter(({ id }) => optionIds.has(id));
-  const categories = catalog.categories
-    .map((entry) => ({
-      ...entry,
-      path: catalogCategoryPath(entry, catalog.categories),
-    }))
-    .sort((a, b) => a.path.localeCompare(b.path));
+  const options = catalog.options.filter(
+    (option) => optionIds.has(option.id) && !isPatternOption(option),
+  );
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,24 +56,16 @@ export function MarketplaceFilters({
       onSubmit={apply}
       className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-border p-4"
     >
-      <label className="grid min-w-0 grow gap-1 text-sm font-medium">
-        Category
-        <select
-          className="w-full rounded-lg border border-border bg-background p-2"
+      <div className="w-full">
+        <MarketplaceCategoryPicker
+          categories={catalog.categories}
           value={category}
-          onChange={(event) => {
-            setCategory(event.target.value);
+          onChange={(slug) => {
+            setCategory(slug);
             setValues([]);
           }}
-        >
-          <option value="">All categories</option>
-          {categories.map(({ slug, path }) => (
-            <option key={slug} value={slug}>
-              {path}
-            </option>
-          ))}
-        </select>
-      </label>
+        />
+      </div>
       {options.map(({ id, name, values: choices }) => {
         const selected =
           choices.find((choice) => values.includes(choice.id))?.id ?? '';

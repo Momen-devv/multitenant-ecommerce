@@ -79,6 +79,7 @@ function CategoryTree({
     return (
       <Link
         href={storeCatalogHref(storeSlug, { catalogCategory: slug, q: query })}
+        scroll={false}
         onNavigate={onNavigate}
         aria-current={current ? 'page' : undefined}
         className={cn(
