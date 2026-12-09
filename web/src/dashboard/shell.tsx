@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { analysisEnabled, ownerAnalysisEnabled } from '@/analysis/flags';
 import type { DashboardAccess } from '@/lib/auth/dashboard-access';
 import { dashboardLinks } from '@/lib/navigation';
 import { NotificationFeed } from '@/notifications/feed';
@@ -16,7 +17,6 @@ export function DashboardShell({
 }) {
   const { store, myStores } = access;
   const visible = {
-    '/account': true,
     '/account/profile': true,
     '/account/security': true,
     '/account/addresses': true,
@@ -25,6 +25,8 @@ export function DashboardShell({
     '/account/invitations': true,
     '/account/notifications': true,
     '/manage': true,
+    '/manage/analysis':
+      access.canManageStoreProfile && ownerAnalysisEnabled(store?.storeId),
     '/manage/billing': access.canManageStoreProfile,
     '/manage/orders': access.canViewStoreOrders,
     '/manage/products': access.canViewProducts,
@@ -35,13 +37,21 @@ export function DashboardShell({
     '/manage/settings/store': access.canManageStoreProfile,
     '/manage/settings/checkout': access.canViewCheckoutSettings,
     '/manage/settings/payments': access.canViewPaymentSettings,
-    '/admin': access.isSuperAdmin,
+    '/admin/analysis': access.isSuperAdmin && analysisEnabled('admin'),
     '/admin/users': access.isSuperAdmin,
     '/admin/stores': access.isSuperAdmin,
+    '/admin/audit': access.isSuperAdmin,
     '/admin/plans': access.isSuperAdmin,
     '/admin/catalog': access.isSuperAdmin,
     '/admin/assistant': access.isSuperAdmin,
   };
+  const links = dashboardLinks
+    .filter(({ href }) => visible[href])
+    .map((link) =>
+      link.href === '/manage/analysis' && visible['/admin/analysis']
+        ? { ...link, name: 'Store Analyses' }
+        : link,
+    );
 
   return (
     <NotificationFeed
@@ -51,7 +61,7 @@ export function DashboardShell({
     >
       <SidebarProvider className="dashboard storefront-theme bg-neutral-50 font-outfit">
         <AppSidebar
-          links={dashboardLinks.filter(({ href }) => visible[href])}
+          links={links}
           sessionId={access.sessionId}
         />
         <SidebarInset>

@@ -17,6 +17,7 @@ import { useAuthSubmission } from '@/auth/use-auth-submission';
 import { useCartCount } from '@/cart/cart-count';
 import { api, getSessionChangeChannel } from '@/lib/api/client';
 import { authHref } from '@/lib/auth/navigation';
+import { accountProfilePath } from '@/lib/navigation';
 import { storeHref } from './product-display';
 import { SearchForm } from './search-form';
 import { StoreLogo } from './store-logo';
@@ -325,7 +326,7 @@ function AccountMenu({ user, home }: { user: Shopper; home: string }) {
           </p>
         )}
         <Menu.LinkItem
-          render={<Link href="/account" />}
+          render={<Link href={accountProfilePath} />}
           className={menuItem}
           closeOnClick
         >

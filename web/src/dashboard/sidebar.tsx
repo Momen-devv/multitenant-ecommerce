@@ -6,6 +6,8 @@ import { useCallback } from 'react';
 import {
   Bell,
   Bot,
+  ChartColumn,
+  ClipboardList,
   CreditCard,
   Mail,
   MapPin,
@@ -29,7 +31,6 @@ import {
 } from './ui/sidebar';
 
 const icons = {
-  '/account': User,
   '/account/profile': User,
   '/account/security': Shield,
   '/account/addresses': MapPin,
@@ -38,6 +39,7 @@ const icons = {
   '/account/invitations': Mail,
   '/account/notifications': Bell,
   '/manage': Store,
+  '/manage/analysis': ChartColumn,
   '/manage/billing': CreditCard,
   '/manage/orders': Package,
   '/manage/products': Package,
@@ -48,9 +50,10 @@ const icons = {
   '/manage/settings/store': Settings,
   '/manage/settings/checkout': CreditCard,
   '/manage/settings/payments': CreditCard,
-  '/admin': Shield,
+  '/admin/analysis': ChartColumn,
   '/admin/users': Users,
   '/admin/stores': Store,
+  '/admin/audit': ClipboardList,
   '/admin/plans': CreditCard,
   '/admin/catalog': Tags,
   '/admin/assistant': Bot,
@@ -79,11 +82,15 @@ export function AppSidebar({
     },
     [isMobile, sessionId],
   );
-  const activeHref = links.findLast(
-    ({ href }) =>
-      pathname === href ||
-      (href !== '/manage' && pathname.startsWith(href + '/')),
-  )?.href;
+  const activeHref = links.reduce<DashboardPath | undefined>(
+    (active, { href }) => {
+      const matches =
+        pathname === href ||
+        (href !== '/manage' && pathname.startsWith(href + '/'));
+      return matches && (!active || href.length > active.length) ? href : active;
+    },
+    undefined,
+  );
 
   return (
     <Sidebar side="left" collapsible="icon">
@@ -117,6 +124,7 @@ export function AppSidebar({
                 <li key={href}>
                   <Link
                     href={href}
+                    prefetch={href.endsWith('/analysis') ? false : undefined}
                     aria-label={name}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setOpenMobile(false)}

@@ -97,7 +97,12 @@ export const storeLifecycleAudit = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [
-    index('store_lifecycle_audit_store_id_idx').on(table.storeId),
+    index('store_lifecycle_audit_store_created_idx').on(
+      table.storeId,
+      table.createdAt,
+      table.id,
+    ),
+    index('store_lifecycle_audit_created_idx').on(table.createdAt, table.id),
     check(
       'store_lifecycle_audit_reason_length',
       sql`char_length(trim(${table.reason})) BETWEEN 10 AND 500`,

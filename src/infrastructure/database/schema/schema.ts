@@ -11,3 +11,4 @@ export * from './carts.schema';
 export * from './coupons.schema';
 export * from './orders.schema';
 export * from './notifications.schema';
+export * from './platform-audit.schema';

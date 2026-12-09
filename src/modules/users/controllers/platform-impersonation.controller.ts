@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -66,8 +67,12 @@ export class PlatformImpersonationController {
     @Headers() headers: Record<string, string>,
     @Res({ passthrough: true }) response: Response,
   ) {
+    const actorId = session.session.impersonatedBy;
+    if (!actorId) throw new BadRequestException('No impersonation is active');
+
     const result = await this.platformImpersonationService.stopImpersonation(
       session.user.id,
+      actorId,
       headers,
     );
     this.forwardCookies(response, result.headers);

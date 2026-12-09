@@ -330,6 +330,13 @@
       "when": 1796802070863,
       "tag": "0046_product_audience",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796821431071,
+      "tag": "0047_platform_audit",
+      "breakpoints": true
     }
   ]
 }

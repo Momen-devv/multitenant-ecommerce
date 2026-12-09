@@ -23,6 +23,7 @@ describe('PlatformImpersonationService', () => {
   };
   const userRepository = { findById: jest.fn() };
   const logger = { log: jest.fn() };
+  const audit = { recordUserAction: jest.fn() };
   const headers = {
     cookie: 'mte.session_token=signed-token',
     'x-real-ip': '192.0.2.10',
@@ -35,10 +36,14 @@ describe('PlatformImpersonationService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    audit.recordUserAction.mockImplementation(
+      (_entry, operation: () => unknown) => operation(),
+    );
     service = new PlatformImpersonationService(
       { api: authApi } as never,
       userRepository as never,
       logger as never,
+      audit as never,
     );
   });
 
@@ -148,7 +153,11 @@ describe('PlatformImpersonationService', () => {
       },
     });
 
-    const result = await service.stopImpersonation(targetUser.id, headers);
+    const result = await service.stopImpersonation(
+      targetUser.id,
+      'actor-id',
+      headers,
+    );
 
     expect(authApi.stopImpersonating).toHaveBeenCalledWith({
       headers: expect.any(Headers),

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError } from '@/lib/api/client';
+import { ApiError, setActiveStore } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { authHref } from '@/lib/auth/navigation';
 import { staffRoleLabel } from './store-invitation-display';
@@ -34,9 +34,7 @@ export function StorePicker({
       setPending(organizationId);
       setError('');
       try {
-        await api.request('/api/v1/stores/organization/set-active', 'post', {
-          body: { organizationId },
-        });
+        await setActiveStore(organizationId);
       } catch (error) {
         if (error instanceof ApiError && error.kind === 'unauthenticated') {
           window.location.replace(authHref('/sign-in', '/manage'));

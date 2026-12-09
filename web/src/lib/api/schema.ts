@@ -865,6 +865,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/analysis/{report}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformAnalysisController_report_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/analysis/store-subscription/{storeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformAnalysisController_subscription_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/assistant/commands": {
         parameters: {
             query?: never;
@@ -876,6 +908,23 @@ export interface paths {
         put?: never;
         /** Submit a command to the Platform AI Assistant */
         post: operations["PlatformAssistantController_executeCommand_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List platform audit events */
+        get: operations["PlatformAuditController_list_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2218,6 +2267,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stores/me/analysis/{report}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StoreAnalysisController_report_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stores/me/assistant/commands": {
         parameters: {
             query?: never;
@@ -3207,6 +3272,86 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        AnalysisChartDto: {
+            currency?: string;
+            description: string;
+            /** @enum {string} */
+            kind: "bars" | "horizontal" | "line";
+            points: components["schemas"]["AnalysisPointDto"][];
+            table?: string;
+            title: string;
+        };
+        AnalysisMetricDto: {
+            currency?: string;
+            definition: string;
+            /** @enum {string} */
+            format?: "number" | "percent" | "money";
+            label: string;
+            previous?: number;
+            /** @enum {string} */
+            scope: "period" | "now";
+            segment?: string;
+            table?: string;
+            value: number | null;
+        };
+        AnalysisPeriodDto: {
+            days: number;
+            end: string;
+            start: string;
+            through: string;
+            zone: string;
+        };
+        AnalysisPointDto: {
+            end?: string;
+            label: string;
+            partial?: boolean;
+            segment?: string;
+            start?: string;
+            value: number;
+        };
+        AnalysisReportDto: {
+            builtAt: string;
+            chartCurrencies?: string[];
+            charts: components["schemas"]["AnalysisChartDto"][];
+            coverage: string[];
+            coverageNotice?: string;
+            currencies: string[];
+            currency?: string;
+            metrics: components["schemas"]["AnalysisMetricDto"][];
+            period: components["schemas"]["AnalysisPeriodDto"];
+            tables: components["schemas"]["AnalysisTableDto"][];
+        };
+        AnalysisRowDto: {
+            cells: string[];
+            id: string;
+            label: string;
+            productId?: string;
+            storeId?: string;
+            /** @enum {string} */
+            target?: "store" | "subscription" | "order" | "product";
+        };
+        AnalysisSubscriptionDetailDto: {
+            subscription: components["schemas"]["AnalysisSubscriptionDto"] | null;
+        };
+        AnalysisSubscriptionDto: {
+            cancelAt: string | null;
+            cancelAtPeriodEnd: boolean;
+            id: string;
+            interval: string;
+            periodEnd: string | null;
+            plan: string;
+            status: string;
+        };
+        AnalysisTableDto: {
+            columns: string[];
+            id: string;
+            page: number;
+            pageSize: number;
+            rows: components["schemas"]["AnalysisRowDto"][];
+            segment?: string;
+            title: string;
+            total: number;
+        };
         ArchiveProductVariantDto: {
             /** @description The Variant version currently held by the caller. */
             expectedVersion: number;
@@ -4049,6 +4194,34 @@ export interface components {
              * @default true
              */
             rememberMe: boolean;
+        };
+        PlatformAuditEventDto: {
+            /** @enum {string} */
+            action: "platform_user.created" | "platform_user.updated" | "platform_user.role_changed" | "platform_user.banned" | "platform_user.unbanned" | "platform_user.session_revoked" | "platform_user.sessions_revoked" | "platform_user.deactivated" | "platform_user.reactivated" | "platform_user.password_reset_requested" | "platform_user.impersonated" | "platform_user.impersonation_stopped" | "store.closed" | "store.suspended" | "store.reactivated";
+            /** @enum {string} */
+            actorAuthority: "platform_super_admin" | "store_owner";
+            actorId: string | null;
+            actorName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            newRole: string | null;
+            /** @enum {string|null} */
+            newStatus: "active" | "owner_closed" | "platform_suspended" | null;
+            /** @enum {string} */
+            outcome: "pending" | "completed" | "unconfirmed";
+            previousRole: string | null;
+            /** @enum {string|null} */
+            previousStatus: "active" | "owner_closed" | "platform_suspended" | null;
+            reason: string;
+            targetId: string | null;
+            targetName: string | null;
+            /** @enum {string} */
+            targetType: "store" | "user";
+        };
+        PlatformAuditPageDto: {
+            items: components["schemas"]["PlatformAuditEventDto"][];
+            nextCursor: string | null;
         };
         PlatformUserReasonDto: {
             /** @description Reason for this administrative action */
@@ -6516,6 +6689,67 @@ export interface operations {
             };
         };
     };
+    PlatformAnalysisController_report_v1: {
+        parameters: {
+            query?: {
+                chartCurrency?: string;
+                currency?: string;
+                days?: 7 | 30 | 90;
+                method?: "online" | "cash_on_delivery";
+                page?: number;
+                refresh?: "0" | "1";
+                segment?: string;
+                stockSort?: "available" | "reserved" | "product";
+                table?: string;
+                zone?: string;
+            };
+            header?: never;
+            path: {
+                report: "overview" | "stores-users" | "subscriptions";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform Analysis report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["AnalysisReportDto"];
+                    };
+                };
+            };
+        };
+    };
+    PlatformAnalysisController_subscription_v1: {
+        parameters: {
+            query?: {
+                subscriptionId?: string;
+            };
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store subscription details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["AnalysisSubscriptionDetailDto"];
+                    };
+                };
+            };
+        };
+    };
     PlatformAssistantController_executeCommand_v1: {
         parameters: {
             query?: never;
@@ -6574,6 +6808,34 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"] & {
                         /** @example 403 */
                         statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
+    PlatformAuditController_list_v1: {
+        parameters: {
+            query?: {
+                action?: "platform_user.created" | "platform_user.updated" | "platform_user.role_changed" | "platform_user.banned" | "platform_user.unbanned" | "platform_user.session_revoked" | "platform_user.sessions_revoked" | "platform_user.deactivated" | "platform_user.reactivated" | "platform_user.password_reset_requested" | "platform_user.impersonated" | "platform_user.impersonation_stopped" | "store.closed" | "store.suspended" | "store.reactivated";
+                before?: string;
+                from?: string;
+                storeId?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform audit events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["PlatformAuditPageDto"];
                     };
                 };
             };
@@ -11531,6 +11793,43 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SuccessResponseDto"] & {
                         data?: components["schemas"]["StoreAccessResponseDto"];
+                    };
+                };
+            };
+        };
+    };
+    StoreAnalysisController_report_v1: {
+        parameters: {
+            query?: {
+                chartCurrency?: string;
+                currency?: string;
+                days?: 7 | 30 | 90;
+                method?: "online" | "cash_on_delivery";
+                page?: number;
+                refresh?: "0" | "1";
+                segment?: string;
+                stockSort?: "available" | "reserved" | "product";
+                table?: string;
+                zone?: string;
+            };
+            header: {
+                "x-expected-store-id": string;
+            };
+            path: {
+                report: "overview" | "sales-orders" | "products-inventory";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store Analysis report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["AnalysisReportDto"];
                     };
                 };
             };
