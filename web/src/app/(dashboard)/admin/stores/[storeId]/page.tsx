@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { analysisEnabled } from '@/analysis/flags';
+import { StoreSubscription } from '@/analysis/store-subscription';
 import { SettingsCard } from '@/dashboard/settings-card';
 import { DashboardShell } from '@/dashboard/shell';
 import { storeStatusLabel } from '@/dashboard/store-status';
@@ -12,6 +14,7 @@ import {
   TableRow,
 } from '@/dashboard/ui/table';
 import { getServerApi } from '@/lib/api/server';
+import { ApiError } from '@/lib/api/client';
 import { CopyStoreSlug } from '@/platform-stores/copy-store-slug';
 import { storesPath, storeFilters } from '@/platform-stores/display';
 import { StoreLifecycleControls } from '@/platform-stores/lifecycle-controls';
@@ -36,23 +39,53 @@ export default async function PlatformStorePage({
 
   const api = await getServerApi();
   const options = { params: { storeId } };
-  const [store, members, summary] = await readPlatformStores(async () => {
-    const responses = await Promise.all([
-      api.request('/api/v1/platform/stores/{storeId}', 'get', options),
-      api.request('/api/v1/platform/stores/{storeId}/members', 'get', options),
-      api.request(
-        '/api/v1/platform/stores/{storeId}/membership-summary',
-        'get',
-        options,
-      ),
-    ]);
-    return [
-      responses[0].body.data,
-      responses[1].body.data,
-      responses[2].body.data,
-    ] as const;
-  });
-  const filters = storeFilters(await searchParams);
+  const query = await searchParams;
+  const subscriptionId =
+    typeof query.subscriptionId === 'string' ? query.subscriptionId : undefined;
+  const [store, members, summary, subscription] =
+    await readPlatformStores(async () => {
+      const responses = await Promise.all([
+        api.request('/api/v1/platform/stores/{storeId}', 'get', options),
+        api.request(
+          '/api/v1/platform/stores/{storeId}/members',
+          'get',
+          options,
+        ),
+        api.request(
+          '/api/v1/platform/stores/{storeId}/membership-summary',
+          'get',
+          options,
+        ),
+        analysisEnabled('admin')
+          ? api
+              .request(
+                '/api/v1/platform/analysis/store-subscription/{storeId}',
+                'get',
+                {
+                  ...options,
+                  query: { subscriptionId },
+                },
+              )
+              .then(({ body }) => ({
+                subscription: body.data?.subscription ?? null,
+                unavailable: !body.data,
+              }))
+              .catch((error: unknown) => ({
+                subscription: null,
+                unavailable: !(
+                  error instanceof ApiError && [400, 404].includes(error.status)
+                ),
+              }))
+          : undefined,
+      ]);
+      return [
+        responses[0].body.data,
+        responses[1].body.data,
+        responses[2].body.data,
+        responses[3],
+      ] as const;
+    });
+  const filters = storeFilters(query);
 
   return (
     <DashboardShell access={access}>
@@ -125,6 +158,7 @@ export default async function PlatformStorePage({
             store={{ id: store.id, name: store.name, status: store.status }}
           />
         </SettingsCard>
+        {subscription && <StoreSubscription {...subscription} />}
         <SettingsCard labelledBy="membership">
           <h2 id="membership" className="text-lg font-semibold">
             Membership

@@ -9,11 +9,14 @@ import { hasRole } from './roles';
 export async function requireDashboardAccess(
   pathname:
     | DashboardPath
+    | '/admin'
     | '/account/notifications/preferences'
     | `/account/orders/${string}`
     | `/admin/users/${string}`
     | `/admin/stores/${string}`
     | `/admin/plans/${string}`
+    | `/admin/analysis/${string}`
+    | `/manage/analysis/${string}`
     | `/manage/orders/${string}`
     | `/manage/products/${string}`,
   searchParams: Parameters<typeof requireSession>[1],

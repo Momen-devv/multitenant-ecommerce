@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { api, ApiError } from '@/lib/api/client';
+import { api, ApiError, setActiveStore } from '@/lib/api/client';
 import type { StoreProfile } from '@/lib/api/contracts';
 import { authHref } from '@/lib/auth/navigation';
 import { StoreProfileFields } from './store-profile-fields';
@@ -14,9 +14,7 @@ export function CreateStoreForm() {
   const [messages, setMessages] = useState<string[]>([]);
 
   async function activateStore(store: StoreProfile) {
-    await api.request('/api/v1/stores/organization/set-active', 'post', {
-      body: { organizationId: store.organizationId },
-    });
+    await setActiveStore(store.organizationId);
     window.location.replace('/manage/settings/store');
   }
 

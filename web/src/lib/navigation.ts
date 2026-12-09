@@ -1,4 +1,6 @@
 export const dashboardLinks = [
+  { name: 'Analyses', href: '/admin/analysis' },
+  { name: 'Analyses', href: '/manage/analysis' },
   { name: 'Account', href: '/account' },
   { name: 'Profile', href: '/account/profile' },
   { name: 'Security', href: '/account/security' },
@@ -18,7 +20,6 @@ export const dashboardLinks = [
   { name: 'Store settings', href: '/manage/settings/store' },
   { name: 'Checkout settings', href: '/manage/settings/checkout' },
   { name: 'Payments', href: '/manage/settings/payments' },
-  { name: 'Platform admin', href: '/admin' },
   { name: 'Platform users', href: '/admin/users' },
   { name: 'Platform stores', href: '/admin/stores' },
   { name: 'Platform plans', href: '/admin/plans' },

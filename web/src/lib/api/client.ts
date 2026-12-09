@@ -242,3 +242,10 @@ export function createApiClient<
 }
 
 export const api = createApiClient((path, init) => fetch(path, init));
+
+export async function setActiveStore(organizationId: string) {
+  await api.request('/api/v1/stores/organization/set-active', 'post', {
+    body: { organizationId },
+  });
+  getSessionChangeChannel()?.postMessage('store-changed');
+}

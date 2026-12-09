@@ -12,6 +12,10 @@ const envSchema = z.object({
   BASE_URL: z.string().min(1, 'BASE_URL must be a valid URL'),
   SWAGGER_USERNAME: z.string().min(1, 'SWAGGER_USERNAME is required'),
   SWAGGER_PASSWORD: z.string().min(1, 'SWAGGER_PASSWORD is required'),
+  ANALYSIS_ADMIN_ENABLED: z.enum(['true', 'false']).optional(),
+  ANALYSIS_OWNER_ENABLED: z.enum(['true', 'false']).optional(),
+  ANALYSIS_OWNER_PILOT_STORE_IDS: z.string().optional(),
+  ANALYSIS_REPORTING_ZONE: z.string().min(1).max(80).optional(),
   HEALTH_MEMORY_HEAP_MB: z.coerce.number().default(400),
   HEALTH_MEMORY_RSS_MB: z.coerce.number().default(450),
 
