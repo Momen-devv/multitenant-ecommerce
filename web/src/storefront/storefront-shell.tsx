@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { FavoritesProvider } from '@/favorites/favorites-provider';
 import { Footer } from './footer';
 import { Header, type StoreBrand } from './header';
 import { getStorefrontUser } from './storefront-session';
+import { StorefrontView } from './storefront-view';
 
 export async function StorefrontShell({
   children,
@@ -14,7 +16,8 @@ export async function StorefrontShell({
   const user = await getStorefrontUser();
 
   return (
-    <>
+    <FavoritesProvider key={user?.id} signedIn={Boolean(user)}>
+      {store && <StorefrontView storeSlug={store.slug} />}
       <Header
         store={store}
         user={user ? { name: user.name, image: user.image } : undefined}
@@ -36,6 +39,6 @@ export async function StorefrontShell({
       ) : (
         <Footer />
       )}
-    </>
+    </FavoritesProvider>
   );
 }

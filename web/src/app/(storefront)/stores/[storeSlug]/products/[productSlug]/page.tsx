@@ -20,6 +20,7 @@ import { ProductGrid } from '@/storefront/product-grid';
 import { SearchForm } from '@/storefront/search-form';
 import { StoreCheckoutSummary } from '@/storefront/store-checkout-summary';
 import { getStorefront } from '@/storefront/storefront-profile';
+import { StorefrontView } from '@/storefront/storefront-view';
 
 export default async function ProductPage({
   params,
@@ -51,6 +52,7 @@ export default async function ProductPage({
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <StorefrontView storeSlug={storeSlug} productId={product.id} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Link
           href={storefrontPath}

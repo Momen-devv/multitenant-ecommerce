@@ -10,9 +10,11 @@ import {
   cartItemEndpoint,
   readStoreCart,
 } from '@/cart/api';
+import { FavoriteButton } from '@/favorites/favorite-button';
 import { api, ApiError } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { authHref } from '@/lib/auth/navigation';
+import { playConfirmation } from './confirmation-animation';
 import { formatPrice } from './product-display';
 import { ProductGallery } from './product-gallery';
 import { Button } from './ui/button';
@@ -76,7 +78,7 @@ export function ProductDetail({
   const lowStockQuantity = selectedVariant?.lowStockQuantity;
   const compareAt = selectedVariant?.compareAtPrice;
 
-  async function addToCart() {
+  async function addToCart(button: HTMLButtonElement) {
     if (!checkoutAvailable || !selectedVariant?.available || submitting.current)
       return;
     const { id: variantId } = selectedVariant;
@@ -99,6 +101,7 @@ export function ProductDetail({
       });
       updateCartCount(cartData(body));
       setAdded(true);
+      playConfirmation(button);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         const query = new URLSearchParams({
@@ -244,7 +247,7 @@ export function ProductDetail({
             type="button"
             size="lg"
             disabled={!checkoutAvailable || !available || pending}
-            onClick={() => void addToCart()}
+            onClick={(event) => void addToCart(event.currentTarget)}
           >
             {pending ? 'Adding to Cart…' : 'Add to Cart'}
           </Button>
@@ -266,6 +269,9 @@ export function ProductDetail({
             {error}
           </p>
         )}
+        <div className="mt-4">
+          <FavoriteButton productId={product.id} name={product.name} />
+        </div>
       </div>
     </div>
   );

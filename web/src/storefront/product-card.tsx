@@ -1,5 +1,6 @@
 import { ImageIcon } from 'lucide-react';
 import Link from 'next/link';
+import { FavoriteButton } from '@/favorites/favorite-button';
 import type { components } from '@/lib/api/schema';
 import { CatalogImage } from './catalog-image';
 import { formatPrice, storeHref } from './product-display';
@@ -23,7 +24,7 @@ export function ProductCard({
   const compareAt = product.compareAtPrice;
 
   return (
-    <article>
+    <article className="relative">
       <Link
         href={`${store}/products/${encodeURIComponent(product.slug)}`}
         prefetch={false}
@@ -48,6 +49,9 @@ export function ProductCard({
           {product.name}
         </Heading>
       </Link>
+      <div className="absolute top-2 right-2">
+        <FavoriteButton productId={product.id} name={product.name} iconOnly />
+      </div>
       {storeName && (
         <Link
           href={store}

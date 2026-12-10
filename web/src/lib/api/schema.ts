@@ -2164,6 +2164,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stores/{storeSlug}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a signed-in storefront visit */
+        post: operations["recordStorefrontView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stores/invitations": {
         parameters: {
             query?: never;
@@ -2998,6 +3015,41 @@ export interface paths {
          */
         post: operations["cancelMyCheckoutAttempt"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved products across all stores */
+        get: operations["listMyFavorites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/favorites/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save a product to Favorites */
+        put: operations["addFavorite"];
+        post?: never;
+        /** Remove a saved product */
+        delete: operations["removeFavorite"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3880,6 +3932,23 @@ export interface components {
             /** @example 2026-08-04T12:34:56.789Z */
             timestamp: string;
         };
+        FavoriteDto: {
+            product: components["schemas"]["FavoriteProductDto"] | null;
+            /** Format: uuid */
+            productId: string;
+        };
+        FavoriteProductDto: {
+            imageUrl: string | null;
+            name: string;
+            slug: string;
+            storeName: string;
+            storeSlug: string;
+        };
+        FavoritesDto: {
+            items: components["schemas"]["FavoriteDto"][];
+            /** @example 20 */
+            limit: number;
+        };
         IdTokenDto: {
             accessToken?: string;
             expiresAt?: number;
@@ -4619,6 +4688,10 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "error" | "shutting_down";
+        };
+        RecordStorefrontViewDto: {
+            /** Format: uuid */
+            productId?: string;
         };
         ReorderProductImagesDto: {
             imageIds: string[];
@@ -11592,6 +11665,29 @@ export interface operations {
             };
         };
     };
+    recordStorefrontView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordStorefrontViewDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     StoreInvitationsController_listUserInvitations_v1: {
         parameters: {
             query?: never;
@@ -14953,6 +15049,95 @@ export interface operations {
                         statusCode?: unknown;
                     };
                 };
+            };
+        };
+    };
+    listMyFavorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Favorites retrieved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["FavoritesDto"];
+                    };
+                };
+            };
+        };
+    };
+    addFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponseDto"] & {
+                        data?: components["schemas"]["FavoriteDto"];
+                    };
+                };
+            };
+            /** @description Published Product not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 404 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+            /** @description FAVORITES_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"] & {
+                        /** @example 409 */
+                        statusCode?: unknown;
+                    };
+                };
+            };
+        };
+    };
+    removeFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

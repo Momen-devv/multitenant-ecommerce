@@ -3,6 +3,7 @@
 import { Menu } from '@base-ui/react/menu';
 import {
   ChevronDown,
+  Heart,
   Menu as MenuIcon,
   Search,
   ShoppingCart,
@@ -12,12 +13,14 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuthSubmission } from '@/auth/use-auth-submission';
 import { useCartCount } from '@/cart/cart-count';
+import { useFavorites } from '@/favorites/favorites-provider';
 import { api, getSessionChangeChannel } from '@/lib/api/client';
 import { authHref } from '@/lib/auth/navigation';
 import { accountProfilePath } from '@/lib/navigation';
+import { playConfirmation } from './confirmation-animation';
 import { storeHref } from './product-display';
 import { SearchForm } from './search-form';
 import { StoreLogo } from './store-logo';
@@ -48,6 +51,8 @@ export function Header({
   const searchToggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const { count } = useCartCount();
+  const { favorites } = useFavorites();
+  const favoriteCount = favorites?.items.length;
   const home = store ? storeHref(store.slug) : '/';
 
   function closeSearch() {
@@ -191,31 +196,25 @@ export function Header({
               )}
             </button>
           )}
-          <Link
+          <HeaderCountLink
+            href="/favorites"
+            label="Favorites"
+            count={favoriteCount}
+            countLabel={`${favoriteCount ?? 0} saved ${favoriteCount === 1 ? 'product' : 'products'}`}
+            emptyLabel="No saved products"
+            current={pathname === '/favorites'}
+          >
+            <Heart aria-hidden="true" className="size-5" />
+          </HeaderCountLink>
+          <HeaderCountLink
             href="/cart"
-            aria-label={
-              count
-                ? `Cart, ${count} ${count === 1 ? 'item' : 'items'}`
-                : 'Cart'
-            }
-            prefetch={false}
-            className={`${iconButton} relative`}
+            label="Cart"
+            count={count}
+            countLabel={`${count} ${count === 1 ? 'item' : 'items'} in cart`}
+            emptyLabel="Cart is empty"
           >
             <ShoppingCart aria-hidden="true" className="size-5" />
-            {count > 0 && (
-              <span
-                aria-hidden="true"
-                className="absolute top-0 right-0 grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1 text-[10px] leading-none font-semibold text-background ring-2 ring-background"
-              >
-                {count > 99 ? '99+' : count}
-              </span>
-            )}
-          </Link>
-          <span aria-live="polite" className="sr-only">
-            {count
-              ? `${count} ${count === 1 ? 'item' : 'items'} in cart`
-              : 'Cart is empty'}
-          </span>
+          </HeaderCountLink>
           {user ? (
             <AccountMenu user={user} home={home} />
           ) : (
@@ -243,6 +242,64 @@ export function Header({
         </div>
       )}
     </header>
+  );
+}
+
+function HeaderCountLink({
+  href,
+  label,
+  count,
+  countLabel,
+  emptyLabel,
+  current,
+  children,
+}: {
+  href: string;
+  label: string;
+  count: number | undefined;
+  countLabel: string;
+  emptyLabel: string;
+  current?: boolean;
+  children: ReactNode;
+}) {
+  const link = useRef<HTMLAnchorElement>(null);
+  const previousCount = useRef(count);
+
+  useEffect(() => {
+    if (
+      previousCount.current !== undefined &&
+      count !== undefined &&
+      count !== previousCount.current
+    ) {
+      playConfirmation(link.current);
+    }
+    previousCount.current = count;
+  }, [count]);
+
+  return (
+    <>
+      <Link
+        ref={link}
+        href={href}
+        aria-label={count ? `${label}, ${countLabel}` : label}
+        aria-current={current ? 'page' : undefined}
+        prefetch={false}
+        className={`${iconButton} relative aria-[current=page]:bg-accent`}
+      >
+        {children}
+        {!!count && (
+          <span
+            aria-hidden="true"
+            className="absolute top-0 right-0 grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1 text-[10px] leading-none font-semibold text-background ring-2 ring-background"
+          >
+            {count > 99 ? '99+' : count}
+          </span>
+        )}
+      </Link>
+      <span role="status" className="sr-only">
+        {count === undefined ? '' : count ? countLabel : emptyLabel}
+      </span>
+    </>
   );
 }
 

@@ -337,6 +337,13 @@
       "when": 1796821431071,
       "tag": "0047_platform_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796904312003,
+      "tag": "0048_storefront-engagement",
+      "breakpoints": true
     }
   ]
 }

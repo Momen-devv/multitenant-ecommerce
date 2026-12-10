@@ -45,6 +45,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AnalysisModule } from './modules/analysis/analysis.module';
+import { EngagementModule } from './modules/storefront-engagement/engagement.module';
 
 @Module({
   imports: [
@@ -94,6 +95,7 @@ import { AnalysisModule } from './modules/analysis/analysis.module';
     AssistantModule,
     NotificationsModule,
     AnalysisModule,
+    EngagementModule,
 
     RouterModule.register([{ path: 'health', module: HealthModule }]),
   ],
