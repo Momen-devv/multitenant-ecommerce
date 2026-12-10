@@ -3,19 +3,48 @@
 import { Menu } from '@base-ui/react/menu';
 import { Bell } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 import { Button, buttonVariants } from '@/dashboard/ui/button';
+import { api } from '@/lib/api/client';
 import { useNotificationFeed } from './feed';
 
 // Adapted from TailAdmin Free's header notification dropdown (MIT).
 export function NotificationDropdown() {
-  const { count, page, error, session, refresh } = useNotificationFeed();
+  const { count, page, error, session, refresh, authorize } =
+    useNotificationFeed();
+  const [readError, setReadError] = useState(false);
   const ready = session === 'verified';
   const unread = ready ? count : null;
+  const preview = ready ? (page?.items.slice(0, 6) ?? []) : [];
+
+  async function markPreviewRead() {
+    const unreadItems = preview.filter((item) => !item.readAt);
+    if (!unreadItems.length) return;
+
+    setReadError(false);
+    try {
+      const signal = await authorize();
+      const results = await Promise.allSettled(
+        unreadItems.map(({ id }) =>
+          api.request('/api/v1/notifications/{id}/read', 'patch', {
+            params: { id },
+            signal,
+          }),
+        ),
+      );
+      if (signal.aborted) return;
+      setReadError(results.some((result) => result.status === 'rejected'));
+      refresh();
+    } catch {
+      setReadError(true);
+    }
+  }
 
   return (
     <Menu.Root
       onOpenChange={(open) => {
         if (open) refresh();
+        else void markPreviewRead();
       }}
     >
       <Menu.Trigger
@@ -52,6 +81,11 @@ export function NotificationDropdown() {
               )}
             </div>
             <Menu.Separator className="h-px shrink-0 bg-gray-200" />
+            {ready && readError && (
+              <p role="status" className="px-3 py-2 text-sm text-red-700">
+                Could not mark some notifications as read.
+              </p>
+            )}
             <div className="divide-y divide-gray-100 overflow-y-auto">
               {(error || !ready || !page?.items.length) && (
                 <p role="status" className="px-3 py-5 text-sm text-gray-600">
@@ -63,42 +97,41 @@ export function NotificationDropdown() {
                         : 'Loading notifications…')}
                 </p>
               )}
-              {ready &&
-                page?.items.slice(0, 6).map((item) => (
-                  <Menu.LinkItem
-                    key={item.id}
-                    closeOnClick
-                    render={
-                      <Link
-                        href={{
-                          pathname: '/account/notifications',
-                          query: { id: item.id },
-                        }}
-                      />
-                    }
-                    className="flex items-start gap-3 rounded-lg p-3 text-start text-sm outline-none data-highlighted:bg-gray-100"
+              {preview.map((item) => (
+                <Menu.LinkItem
+                  key={item.id}
+                  closeOnClick
+                  render={
+                    <Link
+                      href={{
+                        pathname: '/account/notifications',
+                        query: { id: item.id },
+                      }}
+                    />
+                  }
+                  className="flex items-start gap-3 rounded-lg p-3 text-start text-sm outline-none data-highlighted:bg-gray-100"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"
-                    >
-                      <Bell className="size-4" />
+                    <Bell className="size-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words font-medium text-gray-800">
+                      {item.display.title}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words font-medium text-gray-800">
-                        {item.display.title}
-                      </span>
-                      <span className="line-clamp-2 break-words text-gray-600">
-                        {item.display.body}
-                      </span>
-                      {!item.readAt && (
-                        <span className="mt-1 block text-xs font-semibold text-brand-600">
-                          Unread
-                        </span>
-                      )}
+                    <span className="line-clamp-2 break-words text-gray-600">
+                      {item.display.body}
                     </span>
-                  </Menu.LinkItem>
-                ))}
+                    {!item.readAt && (
+                      <span className="mt-1 block text-xs font-semibold text-brand-600">
+                        Unread
+                      </span>
+                    )}
+                  </span>
+                </Menu.LinkItem>
+              ))}
             </div>
             <Menu.LinkItem
               closeOnClick
