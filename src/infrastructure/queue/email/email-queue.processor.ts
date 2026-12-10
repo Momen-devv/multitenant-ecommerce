@@ -211,15 +211,18 @@ export class EmailQueueProcessor extends WorkerHost {
   @OnWorkerEvent('completed')
   onCompleted(job: Job<EmailJobData, unknown, EmailJobName>) {
     this.logger.log(
-      `Email job completed. Job ID: ${job.id} Name: ${job.name} for ${job.data.to}`,
+      `Email worker finished processing job ${job.id} (${job.name}).`,
+      EmailQueueProcessor.name,
+      { deliveryId: job.data.deliveryId },
     );
   }
 
   @OnWorkerEvent('failed')
   onFailed(job: Job<EmailJobData, unknown, EmailJobName>, error: Error) {
     this.logger.error(
-      `Email job failed. Job ID: ${job.id} Name: ${job.name} for ${job.data.to}. Error: ${error.message}`,
+      `Email worker job ${job.id} (${job.name}) failed. Error: ${error.message}`,
       error.stack,
+      EmailQueueProcessor.name,
     );
   }
 }
