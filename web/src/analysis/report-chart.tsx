@@ -28,7 +28,7 @@ export function ReportChart({
   detailHref?: (segment?: string) => string;
   tableHref?: string;
   controls?: ReactNode;
-  onNavigate: (href: string) => void;
+  onNavigate?: (href: string) => void;
 }) {
   const maximum = Math.max(1, ...chart.points.map(({ value }) => value));
   const present = chart.points.some(({ value }) => value !== 0);
@@ -56,7 +56,7 @@ export function ReportChart({
             className="mt-3 inline-block text-sm font-medium text-brand-700 underline"
             href={tableHref}
             prefetch={false}
-            onNavigate={() => onNavigate(tableHref)}
+            onNavigate={() => onNavigate?.(tableHref)}
           >
             View all groups
           </Link>
@@ -78,7 +78,7 @@ export function ReportChart({
                   </div>
                   <div className="h-2 rounded-full bg-gray-100">
                     <div
-                      className="h-full rounded-full bg-brand-600"
+                      className="h-full rounded-full bg-linear-to-r from-brand-500 to-brand-700"
                       style={{ width: `${(point.value * 100) / maximum}%` }}
                     />
                   </div>
@@ -181,7 +181,9 @@ export function ReportChart({
             </thead>
             <tbody className="divide-y divide-gray-100">
               {chart.points.map((point, index) => {
-                const href = detailHref?.(point.segment);
+                const href = point.segment
+                  ? detailHref?.(point.segment)
+                  : undefined;
                 return (
                   <tr key={index}>
                     <th scope="row" className="py-1.5 font-normal">
@@ -190,7 +192,7 @@ export function ReportChart({
                           className="text-brand-700 underline"
                           href={href}
                           prefetch={false}
-                          onNavigate={() => onNavigate(href)}
+                          onNavigate={() => onNavigate?.(href)}
                         >
                           {pointLabel(point)}
                         </Link>

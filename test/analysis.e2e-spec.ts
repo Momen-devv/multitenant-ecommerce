@@ -271,6 +271,11 @@ postgres('Analysis reports in PostgreSQL', () => {
         }),
       );
       expect(trend.points.at(-1)?.partial).toBe(true);
+      expect(
+        sales.charts
+          .find(({ title }) => title === 'Order volume')
+          ?.points.reduce((sum, point) => sum + point.value, 0),
+      ).toBe(2);
 
       const chartQuery = await ReportQuery.create(
         tx,
@@ -347,6 +352,9 @@ postgres('Analysis reports in PostgreSQL', () => {
       expect(products.charts[0].points).toEqual([
         { label: product.name, value: 2 },
       ]);
+      expect(
+        products.charts.find(({ table }) => table === 'stock')?.points,
+      ).toContainEqual({ label: 'Out of stock', value: 1, segment: 'out' });
       expect(products.tables[0].rows[0]).toMatchObject({
         productId: product.id,
         cells: ['Default', '0', '3'],
@@ -361,6 +369,9 @@ postgres('Analysis reports in PostgreSQL', () => {
       expect(
         overview.metrics.find(({ label }) => label === 'Recorded sales')?.value,
       ).toBe(1000);
+      expect(
+        overview.charts.find(({ table }) => table === 'stock')?.points,
+      ).toContainEqual({ label: 'Out of stock', value: 0, segment: 'out' });
     });
   });
 
@@ -422,6 +433,15 @@ postgres('Analysis reports in PostgreSQL', () => {
         );
       }
       const overview = await platformOverview(query, 'live');
+      expect(overview.charts).toHaveLength(4);
+      expect(
+        overview.charts
+          .find(({ title }) => title === 'Subscriptions by status')
+          ?.points.find(({ segment }) => segment === 'past_due')?.value,
+      ).toBe(
+        overview.metrics.find(({ label }) => label === 'Past-due subscriptions')
+          ?.value,
+      );
       expect(
         overview.tables
           .find(({ id }) => id === 'onboarding')

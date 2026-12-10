@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AnalysisScreen } from '@/analysis/analysis-screen';
+import { ownerAnalysisEnabled } from '@/analysis/flags';
 import { CreateStoreForm } from '@/dashboard/create-store-form';
 import { DashboardShell } from '@/dashboard/shell';
 import { storeStatusLabel } from '@/dashboard/store-status';
@@ -43,6 +45,21 @@ export default async function ManagePage({
           )}
         </section>
       ) : null}
+      {store &&
+        access.canManageStoreProfile &&
+        ownerAnalysisEnabled(store.storeId) && (
+          <AnalysisScreen
+            key={`${access.sessionId}:${store.storeId}`}
+            view={{ scope: 'owner', tab: 'overview' }}
+            filters={{}}
+            owner={{
+              id: store.storeId,
+              name: store.storeName,
+              canViewProducts: access.canViewProducts,
+            }}
+            summary
+          />
+        )}
       {myStores === null ? (
         <p role="alert" className="mt-6 text-sm text-red-700">
           Could not load your stores. Reload the page to try again.

@@ -29,6 +29,7 @@ type BillingRow = {
 const created = sql`s.created_at at time zone 'UTC'`;
 const storeColumns = sql`s.id, s.name, s.status, ${created} as created_at`;
 const published = sql`exists (select 1 from products p where p.store_id = s.id and p.status = 'published')`;
+const currentSubscription = sql`sub.status not in ('canceled', 'incomplete_expired')`;
 const billings = sql`
   select sub.id, sub.store_id, s.name, p.name as plan, p.code as plan_code, pp.interval, sub.status,
     sub.current_period_end as period_end,
@@ -96,23 +97,58 @@ function storeTrend(query: ReportQuery) {
   });
 }
 
+function accountTrend(query: ReportQuery) {
+  const at = sql`created_at at time zone 'UTC'`;
+  return query.trend({
+    title: 'New user accounts',
+    description: 'Accounts created per 7-day bucket.',
+    kind: 'bars',
+    source: sql`select ${at} as occurred_at, 1 as amount from "user" where ${query.during(at)}`,
+  });
+}
+
+function statusChart(
+  title: string,
+  description: string,
+  states: { status: string; total: number }[],
+  table?: string,
+): AnalysisChartDto {
+  return {
+    title,
+    description,
+    kind: 'horizontal',
+    table,
+    points: states.map(({ status, total }) => ({
+      label: label(status),
+      value: total,
+      segment: status,
+    })),
+  };
+}
+
+function currentSubscriptionStates(query: ReportQuery) {
+  return query.rows<{ status: string; total: number }>(sql`
+    select sub.status, count(*)::int as total from subscriptions sub
+    where ${currentSubscription}
+    group by sub.status order by sub.status
+  `);
+}
+
 export async function platformOverview(
   query: ReportQuery,
   environment: 'sandbox' | 'live' | undefined,
 ) {
   const [stores] = await query.rows<{
-    active: number;
     current: number;
     previous: number;
   }>(sql`
-    select count(*) filter (where s.status = 'active')::int as active,
-      count(*) filter (where ${query.during(created)})::int as current,
+    select count(*) filter (where ${query.during(created)})::int as current,
       count(*) filter (where ${query.during(created, true)})::int as previous from store s
   `);
-  const [subs] = await query.rows<{ active: number; past_due: number }>(sql`
-    select count(*) filter (where status = 'active')::int as active,
-      count(*) filter (where status = 'past_due')::int as past_due from subscriptions
+  const storeStates = await query.rows<{ status: string; total: number }>(sql`
+    select s.status, count(*)::int as total from store s group by s.status order by s.status
   `);
+  const subs = await currentSubscriptionStates(query);
   const onboarding = await query.table<
     StoreRow & { catalog_due: boolean; order_due: boolean }
   >({
@@ -156,7 +192,7 @@ export async function platformOverview(
     metrics: [
       metric(
         'Active stores',
-        stores.active,
+        storeStates.find(({ status }) => status === 'active')?.total ?? 0,
         'Stores with an active lifecycle status.',
         'now',
       ),
@@ -169,19 +205,32 @@ export async function platformOverview(
       ),
       metric(
         'Active subscriptions',
-        subs.active,
+        subs.find(({ status }) => status === 'active')?.total ?? 0,
         'Subscriptions locally recorded as active.',
         'now',
       ),
       metric(
         'Past-due subscriptions',
-        subs.past_due,
+        subs.find(({ status }) => status === 'past_due')?.total ?? 0,
         'Subscriptions locally recorded as past due.',
         'now',
         { table: 'billing' },
       ),
     ],
-    charts: [await storeTrend(query)],
+    charts: [
+      await storeTrend(query),
+      await accountTrend(query),
+      statusChart(
+        'Stores by status',
+        'Current store lifecycle statuses.',
+        storeStates,
+      ),
+      statusChart(
+        'Subscriptions by status',
+        'Current status of subscriptions that have yet to terminate.',
+        subs,
+      ),
+    ],
     tables: [
       await billingWorklist(query, false),
       onboarding,
@@ -312,24 +361,14 @@ export async function storesAndUsers(
     ],
     charts: [
       await storeTrend(query),
-      await query.trend({
-        title: 'New user accounts',
-        description: 'Accounts created per 7-day bucket.',
-        kind: 'bars',
-        source: sql`select created_at at time zone 'UTC' as occurred_at, 1 as amount from "user" where ${query.during(sql`created_at at time zone 'UTC'`)}`,
-      }),
+      await accountTrend(query),
       ...(environment ? [chart] : []),
-      {
-        title: 'Store status · Now',
-        description: 'Current store lifecycle statuses.',
-        kind: 'horizontal',
-        table: 'store-status',
-        points: states.map(({ status, total }) => ({
-          label: label(status),
-          value: total,
-          segment: status,
-        })),
-      },
+      statusChart(
+        'Store status · Now',
+        'Current store lifecycle statuses.',
+        states,
+        'store-status',
+      ),
       {
         title: 'Published catalog readiness · Now',
         description:
@@ -415,10 +454,7 @@ export async function storesAndUsers(
 }
 
 export async function platformSubscriptions(query: ReportQuery) {
-  const current = sql`sub.status not in ('canceled', 'incomplete_expired')`;
-  const states = await query.rows<{ status: string; total: number }>(sql`
-    select sub.status, count(*)::int as total from subscriptions sub where ${current} group by sub.status order by sub.status
-  `);
+  const states = await currentSubscriptionStates(query);
   type SubscriptionGroup = {
     plan: string;
     plan_code: string;
@@ -427,14 +463,14 @@ export async function platformSubscriptions(query: ReportQuery) {
     total: number;
   };
   const breakdown = sql`
-    select plan, plan_code, interval, status, count(*)::int as total from (${billings} where ${current}) b
+    select plan, plan_code, interval, status, count(*)::int as total from (${billings} where ${currentSubscription}) b
     group by plan, plan_code, interval, status
   `;
   const groupOrder = sql`total desc, plan, plan_code, interval, status`;
   const groups = await query.rows<SubscriptionGroup>(
     sql`${breakdown} order by ${groupOrder} limit 15`,
   );
-  const scheduled = sql`${current} and (sub.cancel_at_period_end or sub.cancel_at is not null)`;
+  const scheduled = sql`${currentSubscription} and (sub.cancel_at_period_end or sub.cancel_at is not null)`;
   const [totals] = await query.rows<{ scheduled: number; ended: number }>(sql`
     select count(*) filter (where ${scheduled})::int as scheduled,
       count(*) filter (where ${query.during(sql`sub.ended_at`)})::int as ended from subscriptions sub
@@ -512,18 +548,12 @@ export async function platformSubscriptions(query: ReportQuery) {
       ),
     ],
     charts: [
-      {
-        title: 'Subscriptions by status · Now',
-        description:
-          'Current status across subscriptions that have not terminated.',
-        kind: 'horizontal',
-        table: 'current-subscriptions',
-        points: states.map(({ status, total }) => ({
-          label: label(status),
-          value: total,
-          segment: status,
-        })),
-      },
+      statusChart(
+        'Subscriptions by status · Now',
+        'Current status across subscriptions that have not terminated.',
+        states,
+        'current-subscriptions',
+      ),
       {
         title: 'Subscriptions by plan and status · Now',
         description:
@@ -570,7 +600,7 @@ export async function platformSubscriptions(query: ReportQuery) {
       await subscriptionsTable(
         'current-subscriptions',
         'Current subscriptions · Now',
-        sql`${current} and ${status ? sql`sub.status = ${status}` : sql`true`}`,
+        sql`${currentSubscription} and ${status ? sql`sub.status = ${status}` : sql`true`}`,
         status,
       ),
       await subscriptionsTable(

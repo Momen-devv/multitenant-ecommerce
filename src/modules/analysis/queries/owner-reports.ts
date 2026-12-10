@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { orderStatus } from '@/infrastructure/database/schema/orders.schema';
-import type { AnalysisRowDto } from '../dto/analysis.dto';
+import type { AnalysisChartDto, AnalysisRowDto } from '../dto/analysis.dto';
 import {
   isoTimestamp,
   label,
@@ -56,7 +56,7 @@ export async function ownerReport(
     select v.id, v.product_id, p.name, v.title, v.on_hand - v.reserved as available, v.reserved
     from product_variants v join products p on p.store_id = v.store_id and p.id = v.product_id
     where v.store_id = ${storeId} and p.status = 'published' and v.status = 'active'
-      and v.inventory_policy = 'tracked' and v.on_hand - v.reserved <= 5
+      and v.inventory_policy = 'tracked'
   `;
   const filters = query.options;
   const coverageNotice = environment
@@ -95,7 +95,8 @@ export async function ownerReport(
       title: 'Stock needing attention · Now',
       segment,
       columns: ['Product', 'Variant', 'Available', 'Reserved'],
-      source: sql`select * from (${stock}) s where ${segment ? sql`s.available ${segment === 'out' ? sql`= 0` : sql`> 0`}` : sql`true`}`,
+      source: sql`select * from (${stock}) s where s.available <= 5
+        and ${segment ? sql`s.available ${segment === 'out' ? sql`= 0` : sql`> 0`}` : sql`true`}`,
       order: sql`(available = 0) desc, ${sorting[filters.stockSort ?? 'available']}, id`,
       row: (entry) => ({
         id: entry.id,
@@ -107,11 +108,37 @@ export async function ownerReport(
     });
   };
 
-  if (products) {
-    const [inventory] = await query.rows<{ low: number; out: number }>(sql`
-      select count(*) filter (where available between 1 and 5)::int as low,
-      count(*) filter (where available = 0)::int as out from (${stock}) s
+  const inventorySummary = async () => {
+    const [inventory] = await query.rows<{
+      healthy: number;
+      low: number;
+      out: number;
+    }>(sql`
+      select count(*) filter (where available > 5)::int as healthy,
+        count(*) filter (where available between 1 and 5)::int as low,
+        count(*) filter (where available = 0)::int as out from (${stock}) s
     `);
+    const chart: AnalysisChartDto = {
+      title: 'Inventory availability',
+      description:
+        'Current available stock for active, tracked variants of published products.',
+      kind: 'horizontal',
+      table: 'stock',
+      points: [
+        { label: 'In stock (6+ units)', value: inventory.healthy },
+        {
+          label: 'Low stock (1–5 units)',
+          value: inventory.low,
+          segment: 'low',
+        },
+        { label: 'Out of stock', value: inventory.out, segment: 'out' },
+      ],
+    };
+    return { ...inventory, chart };
+  };
+
+  if (products) {
+    const inventory = await inventorySummary();
     const top = await query.rows<{ name: string; units: number }>(sql`
       select coalesce(p.name, max(i.name)) as name, sum(i.quantity)::float8 as units
       from orders o join order_items i on i.order_id = o.id and i.store_id = o.store_id
@@ -143,6 +170,7 @@ export async function ownerReport(
           kind: 'horizontal',
           points: top.map(({ name, units }) => ({ label: name, value: units })),
         },
+        inventory.chart,
       ],
       tables: [await stockTable()],
       coverage,
@@ -239,6 +267,24 @@ export async function ownerReport(
     step: query.options.days === 90 ? 7 : 1,
     source: sql`select ${paidAt} as occurred_at, o.total as amount from orders o where ${paid} and lower(o.currency) = ${currency}`,
   });
+  const orderTrend = await query.trend({
+    title: 'Order volume',
+    description: 'Orders grouped by when they were placed.',
+    kind: 'bars',
+    step: query.options.days === 90 ? 7 : 1,
+    source: sql`select ${placedAt} as occurred_at, 1 as amount from orders o where ${placed}`,
+  });
+  const fulfillmentChart: AnalysisChartDto = {
+    title: 'Orders by current fulfillment status',
+    description: 'Current status of orders placed in the selected dates.',
+    kind: 'horizontal',
+    table: 'placed-orders',
+    points: states.map(({ status, total }) => ({
+      label: label(status),
+      value: total,
+      segment: status,
+    })),
+  };
   const orderTable = (
     id: string,
     title: string,
@@ -306,20 +352,7 @@ export async function ownerReport(
         ),
         ...moneyMetrics,
       ],
-      charts: [
-        salesTrend,
-        {
-          title: 'Orders by current fulfillment status',
-          description: 'Current status of orders placed in the selected dates.',
-          kind: 'horizontal',
-          table: 'placed-orders',
-          points: states.map(({ status, total }) => ({
-            label: label(status),
-            value: total,
-            segment: status,
-          })),
-        },
-      ],
+      charts: [salesTrend, fulfillmentChart, orderTrend],
       tables: [
         await orderTable(
           'payment-review',
@@ -338,6 +371,7 @@ export async function ownerReport(
     sql`${storeScope} and ${unshipped}`,
     true,
   );
+  const inventory = await inventorySummary();
   return query.report({
     currency,
     currencies,
@@ -361,7 +395,7 @@ export async function ownerReport(
         { table: 'awaiting-shipment' },
       ),
     ],
-    charts: [salesTrend],
+    charts: [salesTrend, orderTrend, fulfillmentChart, inventory.chart],
     tables: [awaiting, await stockTable(), placedTable],
   });
 }

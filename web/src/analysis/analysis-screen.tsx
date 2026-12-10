@@ -50,12 +50,14 @@ export function AnalysisScreen({
   view,
   filters,
   owner,
-  adminZone,
+  adminZone = 'UTC',
+  summary = false,
 }: {
   view: AnalysisView;
   filters: Filters;
   owner?: { id: string; name: string; canViewProducts: boolean };
-  adminZone: string;
+  adminZone?: string;
+  summary?: boolean;
 }) {
   const router = useRouter();
   const request = useRef<AbortController | null>(null);
@@ -160,7 +162,7 @@ export function AnalysisScreen({
   }, [load, owner]);
 
   useEffect(() => {
-    if (!report || focusedDrillDown.current) return;
+    if (summary || !report || focusedDrillDown.current) return;
     const anchor = window.location.hash.slice(1);
     if (anchor !== filters.table && anchor !== 'sales-trend') return;
     const target = document.getElementById(anchor);
@@ -168,7 +170,84 @@ export function AnalysisScreen({
     focusedDrillDown.current = true;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'start' });
-  }, [filters.table, report]);
+  }, [filters.table, report, summary]);
+
+  if (summary) {
+    return (
+      <section aria-labelledby="dashboard-activity" className="mt-6 space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="dashboard-activity" className="text-lg font-semibold">
+            Activity overview
+          </h2>
+          <Link
+            href={analysisHref(view.scope, 'overview')}
+            className={`text-sm ${textLink}`}
+          >
+            View full analytics
+          </Link>
+        </div>
+        {report && !locked ? (
+          <>
+            <p className="text-sm text-gray-600">
+              Last {report.period.days} days, including today.
+              {owner
+                ? ' Inventory shows current availability.'
+                : ' Status charts show current figures.'}
+            </p>
+            {report.coverageNotice && (
+              <p className="text-sm text-gray-600">{report.coverageNotice}</p>
+            )}
+            <div className="grid gap-4 lg:grid-cols-2">
+              {report.charts.map((chart) => (
+                <ReportChart
+                  key={chart.title}
+                  chart={chart}
+                  format={(value) =>
+                    formatValue(
+                      value,
+                      chart.currency,
+                      chart.currency ? 'money' : 'number',
+                    )
+                  }
+                  detailHref={
+                    chart.table
+                      ? (segment) =>
+                          analysisHref(
+                            view.scope,
+                            'overview',
+                            {
+                              days,
+                              zone: report.period.zone,
+                              table: chart.table,
+                              segment,
+                            },
+                            chart.table,
+                          )
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
+          </>
+        ) : (
+          <p role="status" className={`${panel} p-4 text-sm text-gray-600`}>
+            {locked
+              ? 'Analytics access changed. Reload the page to try again.'
+              : error || 'Loading charts…'}
+            {error && (
+              <button
+                type="button"
+                className={`ml-2 ${textLink}`}
+                onClick={() => void load(true)}
+              >
+                Retry
+              </button>
+            )}
+          </p>
+        )}
+      </section>
+    );
+  }
 
   function navigate(href: string) {
     const next = new URL(href, window.location.origin);
@@ -455,28 +534,29 @@ export function AnalysisScreen({
                 </select>
               </label>
             )}
-            {owner && view.tab !== 'products-inventory' && (
-              <label className="grid min-w-28 flex-1 gap-1 text-sm font-medium">
-                Currency
-                <select
-                  name="currency"
-                  defaultValue={filters.currency ?? ''}
-                  className={selectStyle}
-                >
-                  <option value="">All currencies</option>
-                  {Array.from(
-                    new Set([
-                      ...(details?.currencies ?? []),
-                      ...(filters.currency ? [filters.currency] : []),
-                    ]),
-                  ).map((code) => (
-                    <option key={code} value={code}>
-                      {code.toUpperCase()}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            {owner &&
+              (view.tab === 'overview' || view.tab === 'sales-orders') && (
+                <label className="grid min-w-28 flex-1 gap-1 text-sm font-medium">
+                  Currency
+                  <select
+                    name="currency"
+                    defaultValue={filters.currency ?? ''}
+                    className={selectStyle}
+                  >
+                    <option value="">All currencies</option>
+                    {Array.from(
+                      new Set([
+                        ...(details?.currencies ?? []),
+                        ...(filters.currency ? [filters.currency] : []),
+                      ]),
+                    ).map((code) => (
+                      <option key={code} value={code}>
+                        {code.toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             <div className="flex gap-2">
               <Button type="submit" variant="outline" disabled={navigating}>
                 Apply filters
@@ -617,18 +697,10 @@ export function AnalysisScreen({
                 );
               })}
             </div>
-            {attentionTables.length > 0 && (
-              <section className="space-y-4" aria-labelledby="needs-attention">
-                <h3 id="needs-attention" className="text-lg font-semibold">
-                  Needs attention
-                </h3>
-                {attentionTables.map(renderTable)}
-              </section>
-            )}
             <div
               className={
                 details.charts.length > 1
-                  ? 'grid gap-4 xl:grid-cols-2'
+                  ? 'grid gap-4 lg:grid-cols-2'
                   : 'grid gap-4'
               }
             >
@@ -689,6 +761,14 @@ export function AnalysisScreen({
                 );
               })}
             </div>
+            {attentionTables.length > 0 && (
+              <section className="space-y-4" aria-labelledby="needs-attention">
+                <h3 id="needs-attention" className="text-lg font-semibold">
+                  Needs attention
+                </h3>
+                {attentionTables.map(renderTable)}
+              </section>
+            )}
             {periodTables.length > 0 && view.tab === 'overview' && (
               <section className="space-y-4" aria-labelledby="period-records">
                 <h3 id="period-records" className="text-lg font-semibold">
