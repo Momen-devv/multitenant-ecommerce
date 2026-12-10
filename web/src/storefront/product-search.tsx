@@ -60,7 +60,7 @@ export function ProductSearch({
       : 0;
 
   let results;
-  if (!query) {
+  if (storeSlug && !query) {
     results = <p>Enter a product name or keyword to start searching.</p>;
   } else if (Array.from(query).length > MAX_SEARCH_LENGTH) {
     results = <p>Use {MAX_SEARCH_LENGTH} characters or fewer to search.</p>;
@@ -113,24 +113,22 @@ function SearchResults({
     async function search() {
       const startedAt = performance.now();
       try {
-        const options = {
-          query: { q: query, offset },
-          signal: controller.signal,
-        };
+        const { signal } = controller;
         const { body } = storeSlug
           ? await api.request(
               '/api/v1/stores/{storeSlug}/search/products',
               'get',
               {
-                ...options,
+                signal,
                 params: { storeSlug },
-                query: { ...options.query, catalogCategory },
+                query: { q: query, offset, catalogCategory },
               },
             )
           : await api.request('/api/v1/marketplace/products/search', 'get', {
-              ...options,
+              signal,
               query: {
-                ...options.query,
+                q: query || undefined,
+                offset,
                 ...readMarketplaceSearchFilters(
                   new URLSearchParams(filterParams),
                 ),
@@ -222,7 +220,9 @@ function SearchResults({
               ? 'No products on this page.'
               : filtered
                 ? 'No products match these filters. Try removing a filter.'
-                : 'No products found. Try a different search term.'}
+                : query
+                  ? 'No products found. Try a different search term.'
+                  : 'No products are available yet.'}
           </p>
         )}
         <ProductPagination

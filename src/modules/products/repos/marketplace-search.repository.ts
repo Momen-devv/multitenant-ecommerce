@@ -28,7 +28,7 @@ export class MarketplaceSearchRepository {
   ) {}
 
   async search(
-    ids: string[],
+    ids: string[] | undefined,
     {
       category,
       values,
@@ -40,7 +40,7 @@ export class MarketplaceSearchRepository {
       limit = 20,
     }: MarketplaceProductSearchQueryDto,
   ): Promise<SearchPage> {
-    if (!ids.length)
+    if (ids?.length === 0)
       return {
         total: 0,
         matches: [],
@@ -49,6 +49,13 @@ export class MarketplaceSearchRepository {
         highestPrice: null,
       };
 
+    const hits = ids
+      ? sql`join jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)
+          with ordinality as hits(id, rank) on p.id = hits.id::uuid`
+      : sql.empty();
+    const rank = ids
+      ? sql`hits.rank`
+      : sql`row_number() over (order by p.published_at desc, p.id desc)`;
     const valueIds = [...new Set(values?.split(',') ?? [])];
     const order = {
       relevance: sql`rank`,
@@ -59,11 +66,11 @@ export class MarketplaceSearchRepository {
     const { rows } = await this.db.execute<SearchPage>(sql`
       with recursive candidates as (
         select p.id, p.catalog_category_id, p.gender_value_id, p.age_group_value_id,
-          s.default_currency, hits.rank
-        from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)
-          with ordinality as hits(id, rank)
-        join products p on p.id = hits.id::uuid and p.status = ${ProductStatus.PUBLISHED}
+          s.default_currency, ${rank} as rank
+        from products p
+        ${hits}
         join "store" s on s.id = p.store_id and s.status = ${StoreStatus.ACTIVE}
+        where p.status = ${ProductStatus.PUBLISHED}
       ),
       variants as (
         select v.id as variant_id, c.id, c.catalog_category_id, c.rank, v.price,

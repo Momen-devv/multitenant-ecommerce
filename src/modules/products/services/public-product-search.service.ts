@@ -68,9 +68,16 @@ export class PublicProductSearchService {
         'Minimum price must be less than or equal to maximum price',
       );
     }
-    const ids = (await this.findIds(q, 0, PRODUCT_SEARCH_WINDOW)).filter((id) =>
-      isUUID(id),
-    );
+    if (q && offset >= PRODUCT_SEARCH_WINDOW) {
+      throw new BadRequestException(
+        `offset must not be greater than ${PRODUCT_SEARCH_WINDOW - 1}`,
+      );
+    }
+    const ids = q
+      ? (await this.findIds(q, 0, PRODUCT_SEARCH_WINDOW)).filter((id) =>
+          isUUID(id),
+        )
+      : undefined;
     const { matches, total, categories, options, highestPrice } =
       await this.marketplaceProducts.search(ids, query);
     const cards = await this.products.findPublishedSearchCards(

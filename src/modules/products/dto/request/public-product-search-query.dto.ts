@@ -1,5 +1,5 @@
 import { PRODUCT_SEARCH_WINDOW } from '@/infrastructure/search/product-search.index';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsIn,
@@ -73,7 +73,35 @@ export class StorefrontProductSearchQueryDto extends PublicProductSearchQueryDto
   catalogCategory?: string;
 }
 
-export class MarketplaceProductSearchQueryDto extends PublicProductSearchQueryDto {
+export class MarketplaceProductSearchQueryDto extends OmitType(
+  PublicProductSearchQueryDto,
+  ['q', 'offset'] as const,
+) {
+  @ApiPropertyOptional({
+    description: 'Omit or leave empty to browse all products',
+    maxLength: 200,
+    example: 'linen shirt',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsOptional()
+  @IsString()
+  @Length(0, 200)
+  q?: string;
+
+  @ApiPropertyOptional({
+    default: 0,
+    minimum: 0,
+    maximum: Number.MAX_SAFE_INTEGER,
+  })
+  @Transform(parseInteger)
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  offset?: number;
+
   @ApiPropertyOptional({ maxLength: 200 })
   @IsOptional()
   @IsString()

@@ -5952,7 +5952,8 @@ export interface operations {
                 /** @description Minimum price in cents */
                 minPrice?: number;
                 offset?: number;
-                q: string;
+                /** @description Omit or leave empty to browse all products */
+                q?: string;
                 sort?: "relevance" | "price-asc" | "price-desc";
                 /** @description Comma-separated shared catalog value IDs. Values within an option are alternatives. */
                 values?: string;

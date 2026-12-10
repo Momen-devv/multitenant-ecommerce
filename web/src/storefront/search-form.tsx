@@ -40,7 +40,11 @@ export function SearchForm({
       onSubmit={(event) => {
         const input = event.currentTarget.elements.namedItem('q');
         if (input instanceof HTMLInputElement) input.value = input.value.trim();
-        if (compact && (!(input instanceof HTMLInputElement) || !input.value)) {
+        if (
+          storeSlug &&
+          compact &&
+          (!(input instanceof HTMLInputElement) || !input.value)
+        ) {
           event.preventDefault();
           return;
         }

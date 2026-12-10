@@ -24,7 +24,7 @@ export default async function HomePage() {
           Discover products from independent sellers and shop their storefronts.
         </p>
         <Button asChild size="lg" className="mt-6">
-          <Link href="/products">
+          <Link href="/search">
             Browse products <ArrowRight aria-hidden="true" />
           </Link>
         </Button>

@@ -90,12 +90,13 @@ export function marketplaceSearchHref(
   filters: MarketplaceSearchFilters,
   offset = 0,
 ) {
-  const params = new URLSearchParams({ q: query });
+  const params = new URLSearchParams();
+  if (query) params.set('q', query);
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined && value !== '') params.set(key, String(value));
   }
   if (offset > 0) params.set('offset', String(offset));
-  return `/search?${params}`;
+  return params.size ? `/search?${params}` : '/search';
 }
 
 function FilterForm({
