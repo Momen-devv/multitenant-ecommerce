@@ -10,6 +10,7 @@ export const ownerTabs = [
   { id: 'overview', title: 'Overview' },
   { id: 'sales-orders', title: 'Sales & Orders' },
   { id: 'products-inventory', title: 'Products & Inventory' },
+  { id: 'storefront', title: 'Storefront' },
 ] as const;
 
 export type AdminTab = (typeof adminTabs)[number]['id'];

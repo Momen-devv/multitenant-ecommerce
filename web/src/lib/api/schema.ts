@@ -11936,7 +11936,7 @@ export interface operations {
                 "x-expected-store-id": string;
             };
             path: {
-                report: "overview" | "sales-orders" | "products-inventory";
+                report: "overview" | "sales-orders" | "products-inventory" | "storefront";
             };
             cookie?: never;
         };

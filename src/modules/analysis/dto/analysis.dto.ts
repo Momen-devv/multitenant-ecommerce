@@ -19,6 +19,7 @@ export const OWNER_REPORTS = [
   'overview',
   'sales-orders',
   'products-inventory',
+  'storefront',
 ] as const;
 export type PlatformReport = (typeof PLATFORM_REPORTS)[number];
 export type OwnerReport = (typeof OWNER_REPORTS)[number];

@@ -28,6 +28,7 @@ import {
   storesAndUsers,
 } from '../queries/platform-reports';
 import { ownerReport } from '../queries/owner-reports';
+import { storefrontReport } from '../queries/storefront-report';
 
 function analysisEnabled(scope: 'admin' | 'owner') {
   const flag =
@@ -80,13 +81,15 @@ export class AnalysisService {
       view,
       options,
       (query) =>
-        ownerReport(
-          query,
-          view,
-          store.storeId,
-          store.currency,
-          this.environment,
-        ),
+        view === 'storefront'
+          ? storefrontReport(query, store.storeId)
+          : ownerReport(
+              query,
+              view,
+              store.storeId,
+              store.currency,
+              this.environment,
+            ),
       store.storeId,
     );
   }
