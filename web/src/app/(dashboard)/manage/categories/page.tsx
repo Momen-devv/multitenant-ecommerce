@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DashboardShell } from '@/dashboard/shell';
+import { buttonVariants } from '@/dashboard/ui/button';
 import { getServerApi } from '@/lib/api/server';
 import { requireDashboardAccess } from '@/lib/auth/dashboard-access';
 import { groupCatalogLeaves } from '@/lib/shared-catalog';
@@ -14,7 +16,7 @@ export default async function ManageCategoriesPage({
     '/manage/categories',
     searchParams,
   );
-  if (!access.canViewProducts) notFound();
+  if (!access.canManageCategories) notFound();
   const api = await getServerApi();
   const { body } = await api.request('/api/v1/catalog', 'get');
   const categories = body.data?.categories ?? [];
@@ -22,10 +24,33 @@ export default async function ManageCategoriesPage({
 
   return (
     <DashboardShell access={access}>
-      <h1 className="text-2xl font-semibold">Catalog categories</h1>
-      <p className="mt-2 text-sm text-gray-600">
-        Choose a category when creating or editing a product.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Catalog categories</h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+            Browse categories from the shared marketplace catalog. Open a
+            product to assign or change its category.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {access.isSuperAdmin && (
+            <Link
+              href="/admin/catalog"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Manage platform catalog
+            </Link>
+          )}
+          <Link href="/manage/products" className={buttonVariants()}>
+            View products
+          </Link>
+        </div>
+      </div>
+      {groups.length === 0 && (
+        <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
+          The marketplace catalog has no categories yet.
+        </p>
+      )}
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {groups.map(({ id, label, items }) => (
           <section

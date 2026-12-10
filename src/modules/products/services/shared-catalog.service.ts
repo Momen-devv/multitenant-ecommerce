@@ -220,6 +220,42 @@ export class SharedCatalogService {
     );
   }
 
+  async deleteCategory(id: string) {
+    await this.db.transaction(async (tx) => {
+      const [category] = await tx
+        .select({ id: catalogCategories.id })
+        .from(catalogCategories)
+        .where(eq(catalogCategories.id, id))
+        .for('update');
+      if (!category) throw new NotFoundException('Catalog category not found.');
+
+      const [child] = await tx
+        .select({ id: catalogCategories.id })
+        .from(catalogCategories)
+        .where(eq(catalogCategories.parentId, id))
+        .limit(1);
+      if (child)
+        throw new ConflictException(
+          'Delete this category’s subcategories first.',
+        );
+
+      const [assigned] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.catalogCategoryId, id))
+        .limit(1);
+      if (assigned)
+        throw new ConflictException(
+          'Move products to another category before deleting this category.',
+        );
+
+      await tx
+        .delete(catalogCategoryOptions)
+        .where(eq(catalogCategoryOptions.categoryId, id));
+      await tx.delete(catalogCategories).where(eq(catalogCategories.id, id));
+    });
+  }
+
   createOption(name: string) {
     return this.write(
       this.db.insert(catalogOptions).values({ name }).returning(),

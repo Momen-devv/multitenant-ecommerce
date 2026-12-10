@@ -1,6 +1,7 @@
 ﻿import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -57,6 +58,12 @@ export class PlatformCatalogController {
     @Body() { name }: CatalogLabelDto,
   ) {
     return this.catalog.renameCategory(id, name);
+  }
+
+  @Delete('categories/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteCategory(@Param() { id }: CatalogIdDto) {
+    return this.catalog.deleteCategory(id);
   }
 
   @Post('options')

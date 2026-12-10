@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '@/lib/api/client';
 import { catalogCategoryPath, type SharedCatalog } from '@/lib/shared-catalog';
+import { ConfirmationDialog } from './confirmation-dialog';
 import { Button } from './ui/button';
 
 const control = 'w-full rounded-lg border border-gray-300 bg-white p-2 text-sm';
@@ -58,6 +59,7 @@ export function PlatformCatalog({ catalog }: { catalog: SharedCatalog }) {
   const [optionId, setOptionId] = useState('');
   const [valueId, setValueId] = useState('');
   const [allowedId, setAllowedId] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{
     message: string;
@@ -102,7 +104,7 @@ export function PlatformCatalog({ catalog }: { catalog: SharedCatalog }) {
 
   return (
     <div className="space-y-4">
-      {feedback && (
+      {feedback && !confirmDelete && (
         <p
           role={feedback.error ? 'alert' : 'status'}
           className={feedback.error ? 'text-red-700' : 'text-green-700'}
@@ -238,6 +240,22 @@ export function PlatformCatalog({ catalog }: { catalog: SharedCatalog }) {
                     </form>
                   </>
                 )}
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={!isLeaf}
+                  onClick={() => {
+                    setFeedback(undefined);
+                    setConfirmDelete(true);
+                  }}
+                >
+                  Delete category
+                </Button>
+                {!isLeaf && (
+                  <p className="text-sm text-gray-600">
+                    Delete this category’s subcategories first.
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -349,6 +367,38 @@ export function PlatformCatalog({ catalog }: { catalog: SharedCatalog }) {
           </div>
         </section>
       </fieldset>
+      {confirmDelete && category && (
+        <ConfirmationDialog
+          title="Delete category?"
+          description={`“${category.path}” will be removed from the shared catalog and from store category pickers.`}
+          label="Delete category"
+          busy={pending}
+          error={feedback?.error ? feedback.message : ''}
+          onClose={() => {
+            setFeedback(undefined);
+            setConfirmDelete(false);
+          }}
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const deleted = await save(
+              () =>
+                api.request(
+                  '/api/v1/platform/catalog/categories/{id}',
+                  'delete',
+                  {
+                    params: { id: category.id },
+                  },
+                ),
+              'Category deleted.',
+            );
+            if (deleted) {
+              setCategoryId('');
+              setAllowedId('');
+              setConfirmDelete(false);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

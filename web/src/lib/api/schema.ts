@@ -957,7 +957,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["PlatformCatalogController_deleteCategory_v1"];
         options?: never;
         head?: never;
         patch: operations["PlatformCatalogController_renameCategory_v1"];
@@ -6858,6 +6858,25 @@ export interface operations {
                 "application/json": components["schemas"]["CreateCatalogCategoryDto"];
             };
         };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCatalogController_deleteCategory_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             204: {
                 headers: {
