@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, exists, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DATABASE } from '@/common/constants/injection-tokens.constants';
 import { ProductStatus, StoreStatus } from '@/common/enums';
@@ -28,7 +28,7 @@ export class CommentsRepository implements ICommentsRepository {
 
   async publishedProductById(productId: string) {
     const [row] = await this.db
-      .select({ id: products.id, storeId: products.storeId })
+      .select({ aiCommentModerationEnabled: store.aiCommentModerationEnabled })
       .from(products)
       .innerJoin(store, eq(store.id, products.storeId))
       .where(
@@ -75,8 +75,12 @@ export class CommentsRepository implements ICommentsRepository {
 
   async find(commentId: string, productId: string, userId: string) {
     const [row] = await this.db
-      .select()
+      .select({
+        version: productComments.version,
+        aiCommentModerationEnabled: store.aiCommentModerationEnabled,
+      })
       .from(productComments)
+      .innerJoin(store, eq(store.id, productComments.storeId))
       .where(
         and(
           eq(productComments.id, commentId),
@@ -111,6 +115,7 @@ export class CommentsRepository implements ICommentsRepository {
     content: string,
     idempotencyKey: string,
     requestHash: string,
+    moderated: boolean,
   ) {
     return this.db.transaction(async (tx) => {
       const now = new Date();
@@ -155,7 +160,10 @@ export class CommentsRepository implements ICommentsRepository {
       }
 
       const [product] = await tx
-        .select({ storeId: products.storeId })
+        .select({
+          storeId: products.storeId,
+          aiCommentModerationEnabled: store.aiCommentModerationEnabled,
+        })
         .from(products)
         .innerJoin(store, eq(store.id, products.storeId))
         .where(
@@ -168,6 +176,11 @@ export class CommentsRepository implements ICommentsRepository {
         .limit(1)
         .for('share');
       if (!product) throw new NotFoundException('Published product not found.');
+      if (product.aiCommentModerationEnabled && !moderated) {
+        throw new ConflictException(
+          'Comment moderation settings changed. Try again.',
+        );
+      }
 
       const [comment] = await tx
         .insert(productComments)
@@ -196,6 +209,7 @@ export class CommentsRepository implements ICommentsRepository {
     userId: string,
     content: string,
     version: number,
+    moderated: boolean,
   ) {
     const [row] = await this.db
       .update(productComments)
@@ -210,6 +224,21 @@ export class CommentsRepository implements ICommentsRepository {
           eq(productComments.productId, productId),
           eq(productComments.userId, userId),
           eq(productComments.version, version),
+          // When Jev was skipped, hold the Store setting stable through the write.
+          moderated
+            ? undefined
+            : exists(
+                this.db
+                  .select({ id: store.id })
+                  .from(store)
+                  .where(
+                    and(
+                      eq(store.id, productComments.storeId),
+                      eq(store.aiCommentModerationEnabled, false),
+                    ),
+                  )
+                  .for('share'),
+              ),
         ),
       )
       .returning({

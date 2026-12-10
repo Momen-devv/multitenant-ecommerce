@@ -96,8 +96,7 @@ describe('CommentsService', () => {
 
   it('moderates then creates a comment with the request fingerprint', async () => {
     repository.publishedProductById.mockResolvedValue({
-      id: productId,
-      storeId: 'store-id',
+      aiCommentModerationEnabled: true,
     });
     decide.mockResolvedValue({ answers: { moderation: { choice: 'safe' } } });
     repository.create.mockResolvedValue(response);
@@ -116,6 +115,7 @@ describe('CommentsService', () => {
       content,
       key,
       sha256Hex(JSON.stringify({ productId, content })),
+      true,
     );
   });
 
@@ -129,8 +129,7 @@ describe('CommentsService', () => {
 
   it('fails closed when moderation rejects or is unavailable', async () => {
     repository.publishedProductById.mockResolvedValue({
-      id: productId,
-      storeId: 'store-id',
+      aiCommentModerationEnabled: true,
     });
     decide.mockResolvedValueOnce({
       answers: { moderation: { choice: 'violation' } },
@@ -147,11 +146,8 @@ describe('CommentsService', () => {
 
   it('updates only the version read before moderation', async () => {
     repository.find.mockResolvedValue({
-      ...response,
-      storeId: 'store-id',
       version: 3,
-      createdAt: new Date(response.createdAt),
-      updatedAt: new Date(response.updatedAt),
+      aiCommentModerationEnabled: true,
     });
     decide.mockResolvedValue({ answers: { moderation: { choice: 'safe' } } });
     repository.update.mockResolvedValue(response);
@@ -165,16 +161,50 @@ describe('CommentsService', () => {
       userId,
       content,
       3,
+      true,
+    );
+  });
+
+  it('publishes new and edited comments without calling Jev when the Store disables it', async () => {
+    repository.publishedProductById.mockResolvedValue({
+      aiCommentModerationEnabled: false,
+    });
+    repository.find.mockResolvedValue({
+      version: 3,
+      aiCommentModerationEnabled: false,
+    });
+    repository.create.mockResolvedValue(response);
+    repository.update.mockResolvedValue(response);
+
+    await expect(
+      service.create(productId, userId, content, key),
+    ).resolves.toEqual(response);
+    await expect(
+      service.update(productId, commentId, userId, content),
+    ).resolves.toEqual(response);
+    expect(decide).not.toHaveBeenCalled();
+    expect(repository.create).toHaveBeenCalledWith(
+      productId,
+      userId,
+      content,
+      key,
+      sha256Hex(JSON.stringify({ productId, content })),
+      false,
+    );
+    expect(repository.update).toHaveBeenCalledWith(
+      commentId,
+      productId,
+      userId,
+      content,
+      3,
+      false,
     );
   });
 
   it('reports a concurrent edit when the versioned update finds no row', async () => {
     repository.find.mockResolvedValue({
-      ...response,
-      storeId: 'store-id',
       version: 3,
-      createdAt: new Date(response.createdAt),
-      updatedAt: new Date(response.updatedAt),
+      aiCommentModerationEnabled: true,
     });
     decide.mockResolvedValue({ answers: { moderation: { choice: 'safe' } } });
 

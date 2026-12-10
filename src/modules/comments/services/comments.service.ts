@@ -50,13 +50,14 @@ export class CommentsService {
     }
     const product = await this.repository.publishedProductById(productId);
     if (!product) throw new NotFoundException('Published product not found.');
-    await this.checkContent(content);
+    if (product.aiCommentModerationEnabled) await this.checkContent(content);
     return this.repository.create(
       productId,
       userId,
       content,
       idempotencyKey,
       requestHash,
+      product.aiCommentModerationEnabled,
     );
   }
 
@@ -68,17 +69,18 @@ export class CommentsService {
   ) {
     const existing = await this.repository.find(commentId, productId, userId);
     if (!existing) throw new NotFoundException('Comment not found.');
-    await this.checkContent(content);
+    if (existing.aiCommentModerationEnabled) await this.checkContent(content);
     const updated = await this.repository.update(
       commentId,
       productId,
       userId,
       content,
       existing.version,
+      existing.aiCommentModerationEnabled,
     );
     if (!updated)
       throw new ConflictException(
-        'Comment changed while it was being updated.',
+        'Comment or moderation settings changed while it was being updated. Try again.',
       );
     return updated;
   }

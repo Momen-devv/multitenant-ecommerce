@@ -1,5 +1,4 @@
 import type { ApiListQueryInput, CursorPage } from '@/common/api-query';
-import type { ProductComment } from '@/infrastructure/database/schema/schema.types';
 import type { CommentCreateResponse } from '@/infrastructure/database/schema/comments.schema';
 
 export interface ICommentsRepository {
@@ -10,12 +9,14 @@ export interface ICommentsRepository {
   ): Promise<CursorPage<Record<string, unknown>> | undefined>;
   publishedProductById(
     productId: string,
-  ): Promise<{ id: string; storeId: string } | undefined>;
+  ): Promise<{ aiCommentModerationEnabled: boolean } | undefined>;
   find(
     commentId: string,
     productId: string,
     userId: string,
-  ): Promise<ProductComment | undefined>;
+  ): Promise<
+    { version: number; aiCommentModerationEnabled: boolean } | undefined
+  >;
   findCreateRequest(
     userId: string,
     idempotencyKey: string,
@@ -28,6 +29,7 @@ export interface ICommentsRepository {
     content: string,
     idempotencyKey: string,
     requestHash: string,
+    moderated: boolean,
   ): Promise<CommentCreateResponse>;
   update(
     commentId: string,
@@ -35,6 +37,7 @@ export interface ICommentsRepository {
     userId: string,
     content: string,
     version: number,
+    moderated: boolean,
   ): Promise<CommentCreateResponse | undefined>;
   deleteOwn(
     commentId: string,

@@ -5136,6 +5136,8 @@ export interface components {
             version: number;
         };
         UpdateStoreDto: {
+            /** @description Use Jev to check product comments before publishing */
+            aiCommentModerationEnabled?: boolean;
             /**
              * @description A brief description of the store (optional)
              * @example This is my awesome store

@@ -4,7 +4,7 @@ Stores owns Store identity and lifecycle, its Better Auth organization, staff me
 
 ## HTTP surfaces
 
-- `/api/v1/stores`: creation and owner operations under `me`, including metadata, logo, and closure.
+- `/api/v1/stores`: creation and owner operations under `me`, including metadata, logo, closure, and AI comment moderation. Only the Store owner can change this setting.
 - `/api/v1/stores/organization/set-active`: select the session's active organization.
 - `/api/v1/stores/me`: access context, organization, members, invitations, role changes, and leaving.
 - `/api/v1/stores/invitations`: the current user's invitation list and accept/reject operations.

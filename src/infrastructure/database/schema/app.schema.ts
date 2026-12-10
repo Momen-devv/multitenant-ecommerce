@@ -49,6 +49,9 @@ export const store = pgTable(
     defaultCurrency: varchar('default_currency', { length: 3 })
       .notNull()
       .default('usd'),
+    aiCommentModerationEnabled: boolean('ai_comment_moderation_enabled')
+      .notNull()
+      .default(true),
 
     logo: text('logo'),
     logoKey: text('logo_key'),

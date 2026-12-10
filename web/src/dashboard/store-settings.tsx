@@ -17,6 +17,7 @@ import { Input } from './ui/input';
 const panel = 'rounded-2xl border border-gray-200 bg-white p-4 sm:p-6';
 const actions = {
   profile: 'Store profile saved.',
+  moderation: 'Comment moderation setting saved.',
   logo: 'Store logo uploaded.',
   close: 'Store closed.',
 };
@@ -50,6 +51,14 @@ export function StoreSettings({ store }: { store: StoreProfile }) {
             body: {
               name: String(body.get('name') ?? '').trim(),
               description: String(body.get('description') ?? '').trim(),
+            },
+          });
+          break;
+        case 'moderation':
+          await api.request('/api/v1/stores/me', 'patch', {
+            body: {
+              aiCommentModerationEnabled:
+                body.get('aiCommentModerationEnabled') === 'on',
             },
           });
           break;
@@ -140,6 +149,41 @@ export function StoreSettings({ store }: { store: StoreProfile }) {
             {errorsFor('profile')}
             <Button type="submit">
               {submitting === 'profile' ? 'Saving…' : 'Save profile'}
+            </Button>
+          </fieldset>
+        </form>
+      )}
+
+      {editable && (
+        <form
+          method="post"
+          onSubmit={(event) => submit(event, 'moderation')}
+          className={panel}
+        >
+          <fieldset disabled={busy} className="space-y-4">
+            <legend className="text-lg font-semibold">
+              AI comment moderation
+            </legend>
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input
+                key={String(store.aiCommentModerationEnabled)}
+                name="aiCommentModerationEnabled"
+                type="checkbox"
+                defaultChecked={store.aiCommentModerationEnabled}
+                aria-describedby="comment-moderation-help"
+                className="mt-0.5 size-4 accent-brand-600"
+              />
+              Use Jev to check product comments before publishing
+            </label>
+            <p id="comment-moderation-help" className="text-sm text-gray-600">
+              When this is off, new and edited comments are published without a
+              Jev check.
+            </p>
+            {errorsFor('moderation')}
+            <Button type="submit">
+              {submitting === 'moderation'
+                ? 'Saving…'
+                : 'Save comment moderation'}
             </Button>
           </fieldset>
         </form>

@@ -1,0 +1,1 @@
+ALTER TABLE "store" ADD COLUMN "ai_comment_moderation_enabled" boolean DEFAULT true NOT NULL;

@@ -109,23 +109,26 @@ export class StoresService {
       );
     }
 
-    if (dto.name === undefined && dto.description === undefined) {
+    const { name, description, aiCommentModerationEnabled } = dto;
+    if (
+      name === undefined &&
+      description === undefined &&
+      aiCommentModerationEnabled === undefined
+    ) {
       throw new BadRequestException(
         'At least one field must be provided to update',
       );
     }
 
-    const updatePayload: Partial<Pick<Store, 'name' | 'description'>> = {};
-    if (dto.name !== undefined) updatePayload.name = dto.name;
-    if (dto.description !== undefined)
-      updatePayload.description = dto.description;
-
     let updated: Store;
     try {
-      updated = await this.storeRepository.updateActiveStore(
-        existingStore.id,
-        updatePayload,
-      );
+      updated = await this.storeRepository.updateActiveStore(existingStore.id, {
+        ...(name !== undefined && { name }),
+        ...(description !== undefined && { description }),
+        ...(aiCommentModerationEnabled !== undefined && {
+          aiCommentModerationEnabled,
+        }),
+      });
     } catch (error) {
       if (error instanceof StoreLifecycleConflictError) {
         throw new ForbiddenException(
@@ -140,12 +143,10 @@ export class StoresService {
       userId,
     });
 
-    const nameChanged =
-      dto.name !== undefined && dto.name !== existingStore.name;
-    if (nameChanged) {
+    if (name !== undefined && name !== existingStore.name) {
       await this.syncOrganizationName(
         existingStore.organizationId,
-        dto.name!,
+        name,
         headers,
       );
     }

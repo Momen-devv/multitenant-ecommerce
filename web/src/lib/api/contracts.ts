@@ -56,6 +56,7 @@ export interface StoreProfile {
   slug: string;
   description: string | null;
   defaultCurrency: string;
+  aiCommentModerationEnabled: boolean;
   logo: string | null;
   status: 'active' | 'owner_closed' | 'platform_suspended';
 }

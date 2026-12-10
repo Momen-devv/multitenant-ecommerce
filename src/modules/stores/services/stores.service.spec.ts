@@ -128,6 +128,30 @@ describe('StoresService', () => {
     ).resolves.toBe(updatedStore);
   });
 
+  it('updates AI comment moderation for the Store owned by the caller', async () => {
+    const existingStore = {
+      id: 'store-1',
+      ownerId: 'owner-1',
+      status: 'active',
+      aiCommentModerationEnabled: true,
+    };
+    const change = { aiCommentModerationEnabled: false };
+    storeRepository.findByOwnerId.mockResolvedValue(existingStore);
+    storeRepository.updateActiveStore = jest
+      .fn()
+      .mockResolvedValue({ ...existingStore, ...change });
+
+    await expect(service.updateStore(change, 'owner-1', {})).resolves.toEqual({
+      ...existingStore,
+      ...change,
+    });
+    expect(storeRepository.findByOwnerId).toHaveBeenCalledWith('owner-1');
+    expect(storeRepository.updateActiveStore).toHaveBeenCalledWith(
+      'store-1',
+      change,
+    );
+  });
+
   it('allows a Store Owner to replace the logo on a reactivated active Store', async () => {
     const existingStore = {
       id: 'store-1',

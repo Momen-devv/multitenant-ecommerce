@@ -1,5 +1,13 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsOptional, MinLength, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsString,
+  IsOptional,
+  MinLength,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 
 export class UpdateStoreDto {
   @ApiProperty({
@@ -22,4 +30,15 @@ export class UpdateStoreDto {
   @IsOptional()
   @MaxLength(500)
   description?: string;
+
+  @ApiPropertyOptional({
+    description: 'Use Jev to check product comments before publishing',
+  })
+  @Transform(
+    ({ obj, key }: { obj: Record<string, unknown>; key: string }) => obj[key],
+    { toClassOnly: true },
+  )
+  @ValidateIf((_: UpdateStoreDto, value: unknown) => value !== undefined)
+  @IsBoolean()
+  aiCommentModerationEnabled?: boolean;
 }

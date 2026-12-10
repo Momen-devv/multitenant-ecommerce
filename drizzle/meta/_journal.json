@@ -344,6 +344,13 @@
       "when": 1796904312003,
       "tag": "0048_storefront-engagement",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796912357598,
+      "tag": "0049_store-comment-moderation",
+      "breakpoints": true
     }
   ]
 }
