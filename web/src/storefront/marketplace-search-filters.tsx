@@ -111,6 +111,7 @@ function FilterForm({
   const [values, setValues] = useState(() =>
     withoutPatternValues(selected.values?.split(',') ?? [], facets.options),
   );
+  const categoryChanged = category !== (selected.category ?? '');
   const highestPrice = Math.max(
     1000,
     facets.highestPrice ?? 0,
@@ -132,7 +133,7 @@ function FilterForm({
   const priority = (name: string) =>
     /\bsize\b/i.test(name) ? 0 : /\bcolou?r\b/i.test(name) ? 1 : 2;
   const options = facets.options
-    .filter((option) => !isPatternOption(option))
+    .filter((option) => !categoryChanged && !isPatternOption(option))
     .sort(
       (a, b) =>
         priority(a.name) - priority(b.name) || a.name.localeCompare(b.name),
@@ -146,7 +147,7 @@ function FilterForm({
       minPrice: min > 0 ? min : undefined,
       maxPrice: max < priceCeiling ? max : undefined,
       inStock: data.has('inStock') ? 'true' : undefined,
-      values: values.join(',') || undefined,
+      values: categoryChanged ? undefined : values.join(',') || undefined,
       sort: selected.sort,
     });
   }
@@ -159,6 +160,11 @@ function FilterForm({
           value={category}
           onChange={setCategory}
         />
+      )}
+      {categoryChanged && category && (
+        <p className="text-xs text-muted-foreground">
+          Apply filters to see options for this category.
+        </p>
       )}
       {showPrice && (
         <fieldset className="border-t border-border pt-4">
@@ -252,7 +258,7 @@ function FilterForm({
                       style={{ background: swatch }}
                     />
                   )}
-                  {name}
+                  <span className="min-w-0 flex-1 wrap-break-word">{name}</span>
                 </label>
               );
             })}
@@ -276,12 +282,14 @@ export function MarketplaceSearchLayout({
   selected,
   facets,
   total,
+  elapsedMs,
   children,
 }: {
   query: string;
   selected: MarketplaceSearchFilters;
   facets: Filters;
   total: number;
+  elapsedMs: number;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -307,7 +315,7 @@ export function MarketplaceSearchLayout({
       filters: {
         ...selected,
         category: undefined,
-        values: selected.values ?? '',
+        values: '',
       },
     });
   if (selected.minPrice !== undefined || selected.maxPrice !== undefined) {
@@ -359,7 +367,8 @@ export function MarketplaceSearchLayout({
       <section aria-label="Search results" className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <p role="status" className="text-sm">
-            {total} {total === 1 ? 'product' : 'products'}
+            {total.toLocaleString()} {total === 1 ? 'result' : 'results'} found
+            in {elapsedMs.toLocaleString()} ms
           </p>
           <div className="flex flex-wrap items-center gap-3 text-foreground">
             <Sheet open={open} onOpenChange={setOpen}>

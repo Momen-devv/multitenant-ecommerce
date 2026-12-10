@@ -94,37 +94,74 @@ export class MarketplaceSearchRepository {
         select child.id
         from category_facets child join descendants parent on child.parent_id = parent.id
       ),
+      category_ancestors as (
+        select id as category_id, id as ancestor_id, parent_id from category_facets
+        union all
+        select child.category_id, parent.id, parent.parent_id
+        from category_ancestors child
+        join category_facets parent on parent.id = child.parent_id
+      ),
       selected_values as (
         select id, option_id
         from catalog_values
         where id in (select jsonb_array_elements_text(${JSON.stringify(valueIds)}::jsonb))
       ),
       selected_options as (
-        select array_agg(id) as ids from selected_values group by option_id
+        select option_id, array_agg(id) as ids from selected_values group by option_id
       ),
-      eligible as (
+      available as (
         select * from variants
         where true
-          ${category ? sql`and catalog_category_id in (select id from descendants)` : sql.empty()}
           ${minPrice !== undefined ? sql`and usd_price >= ${minPrice}` : sql.empty()}
           ${maxPrice !== undefined ? sql`and usd_price <= ${maxPrice}` : sql.empty()}
           ${inStock ? sql`and in_stock` : sql.empty()}
+      ),
+      category_counts as (
+        select ancestor.ancestor_id, count(*)::int as count
+        from (select distinct id, catalog_category_id from available) products
+        join category_ancestors ancestor on ancestor.category_id = products.catalog_category_id
+        group by ancestor.ancestor_id
+      ),
+      eligible as (
+        select v.*, array(
+          select o.option_id from selected_options o where not (o.ids && v.value_ids)
+        ) as unmatched_options
+        from available v
+        ${category ? sql`where catalog_category_id in (select id from descendants)` : sql.empty()}
       ),
       matched as (
         select distinct on (id) id, price, compare_at_price, usd_price, rank
         from eligible v
         where (select count(*) from selected_values) = ${valueIds.length}
-          and not exists (select from selected_options o where not (o.ids && v.value_ids))
+          and cardinality(v.unmatched_options) = 0
         order by id, price, variant_id
       ),
       page as (
         select * from matched order by ${order} limit ${limit} offset ${offset}
       ),
+      available_values as (
+        select val.id
+        from eligible v
+        cross join lateral unnest(v.value_ids) as present(id)
+        join catalog_values val on val.id = present.id
+        where v.unmatched_options <@ array[val.option_id]
+          ${
+            category
+              ? sql`and exists (
+            select from catalog_category_options allowed
+            where allowed.category_id = v.catalog_category_id and allowed.option_id = val.option_id
+          )`
+              : sql`and val.option_id in (select option_id from selected_options)`
+          }
+        union
+        select id from selected_values
+      ),
       option_facets as (
         select o.id, o.name, jsonb_agg(
-          jsonb_build_object('id', val.id, 'name', val.name) order by val.name, val.id
+          jsonb_build_object('id', val.id, 'name', val.name)
+          order by val.name, val.id
         ) as values
-        from (select unnest(value_ids) as id from eligible union select id from selected_values) present
+        from available_values present
         join catalog_values val on val.id = present.id
         join catalog_options o on o.id = val.option_id
         group by o.id
@@ -137,8 +174,10 @@ export class MarketplaceSearchRepository {
           order by ${order}
         ) from page), '[]'::jsonb) as matches,
         coalesce((select jsonb_agg(
-          jsonb_build_object('id', id, 'name', name, 'slug', slug, 'parentId', parent_id)
-        ) from category_facets), '[]'::jsonb) as categories,
+          jsonb_build_object('id', cat.id, 'name', cat.name, 'slug', cat.slug,
+            'parentId', cat.parent_id, 'count', coalesce(counts.count, 0))
+        ) from category_facets cat
+        left join category_counts counts on counts.ancestor_id = cat.id), '[]'::jsonb) as categories,
         coalesce((select jsonb_agg(to_jsonb(o) order by name, id)
           from option_facets o), '[]'::jsonb) as options
     `);

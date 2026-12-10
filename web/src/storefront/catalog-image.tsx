@@ -8,11 +8,13 @@ export function CatalogImage({
   alt = '',
   sizes,
   fallback,
+  fit = 'cover',
 }: {
   src?: string | null;
   alt?: string;
   sizes: string;
   fallback: ReactNode;
+  fit?: 'cover' | 'contain';
 }) {
   const [failed, setFailed] = useState<string>();
 
@@ -26,7 +28,11 @@ export function CatalogImage({
       alt={alt}
       sizes={sizes}
       onError={() => setFailed(src)}
-      className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+      className={
+        fit === 'contain'
+          ? 'object-contain'
+          : 'object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105'
+      }
     />
   );
 }

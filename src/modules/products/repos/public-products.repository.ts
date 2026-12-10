@@ -32,6 +32,18 @@ import { sharedCategoryDescendants } from './shared-category-filter';
 
 type PublicProductDetail = Omit<PublicProductResponseDto, 'storeId'>;
 
+const availableQuantity = sql<number>`${productVariants.onHand} - ${productVariants.reserved}`;
+const variantAvailability = {
+  available:
+    sql<boolean>`case when ${productVariants.inventoryPolicy} = 'untracked' then true else ${availableQuantity} > 0 end`.as(
+      'available',
+    ),
+  lowStockQuantity: sql<number | null>`case
+    when ${productVariants.inventoryPolicy} = 'tracked' and ${availableQuantity} between 1 and 5
+    then ${availableQuantity}
+  end`.as('lowStockQuantity'),
+};
+
 const cardRelations = {
   images: {
     columns: { id: true, publicUrl: true, altText: true } as const,
@@ -332,7 +344,7 @@ export class PublicProductsRepository {
     return this.db
       .select({
         id: productVariants.id,
-        available: sql<boolean>`case when ${productVariants.inventoryPolicy} = 'untracked' then true else ${productVariants.onHand} - ${productVariants.reserved} > 0 end`,
+        ...variantAvailability,
       })
       .from(productVariants)
       .where(
@@ -417,14 +429,7 @@ export class PublicProductsRepository {
                 compareAtPrice: true,
                 weightGrams: true,
               },
-              extras: includeAvailability
-                ? {
-                    available:
-                      sql<boolean>`case when ${productVariants.inventoryPolicy} = 'untracked' then true else ${productVariants.onHand} - ${productVariants.reserved} > 0 end`.as(
-                        'available',
-                      ),
-                  }
-                : undefined,
+              extras: includeAvailability ? variantAvailability : undefined,
               where: eq(productVariants.status, ProductVariantStatus.ACTIVE),
               orderBy: [
                 asc(productVariants.createdAt),

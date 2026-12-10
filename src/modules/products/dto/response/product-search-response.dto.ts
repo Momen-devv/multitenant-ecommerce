@@ -19,6 +19,9 @@ export class PublicProductSearchResponseDto {
 }
 
 export class SearchCategoryDto extends CatalogValueDto {
+  @ApiProperty({ description: 'Number of distinct matching products' })
+  count!: number;
+
   @ApiProperty()
   slug!: string;
 

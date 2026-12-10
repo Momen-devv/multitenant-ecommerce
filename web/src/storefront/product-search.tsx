@@ -23,7 +23,7 @@ type SearchResponse =
   | components['schemas']['MarketplaceProductSearchResponseDto'];
 type SearchState =
   | { status: 'loading' }
-  | { status: 'success'; page: SearchResponse }
+  | { status: 'success'; page: SearchResponse; elapsedMs: number }
   | { status: 'not-found' }
   | { status: 'error'; message: string };
 
@@ -85,11 +85,7 @@ export function ProductSearch({
 
   return (
     <>
-      {!storeSlug && (
-        <h1 className="mb-6 break-words text-2xl font-bold tracking-tight sm:text-3xl">
-          {query ? <>Results for “{query}”</> : 'Search products'}
-        </h1>
-      )}
+      {!storeSlug && <h1 className="sr-only">Search products</h1>}
       <div className="text-muted-foreground">{results}</div>
     </>
   );
@@ -115,6 +111,7 @@ function SearchResults({
     const controller = new AbortController();
 
     async function search() {
+      const startedAt = performance.now();
       try {
         const options = {
           query: { q: query, offset },
@@ -141,7 +138,11 @@ function SearchResults({
             });
         if (!body.data) throw new Error('Missing search results');
         if (!controller.signal.aborted)
-          setState({ status: 'success', page: body.data });
+          setState({
+            status: 'success',
+            page: body.data,
+            elapsedMs: Math.round(performance.now() - startedAt),
+          });
       } catch (error) {
         if (controller.signal.aborted) return;
         if (storeSlug && error instanceof ApiError && error.status === 404) {
@@ -208,6 +209,7 @@ function SearchResults({
         selected={selected}
         facets={state.page.filters}
         total={state.page.total}
+        elapsedMs={state.elapsedMs}
       >
         {items.length > 0 ? (
           <ProductGrid

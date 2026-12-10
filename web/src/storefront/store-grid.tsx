@@ -21,9 +21,10 @@ export function StoreGrid({
             href={storeHref(slug)}
             className="group block h-full overflow-hidden rounded-xl border bg-background focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            <div className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-[#eeebe4]">
+            <div className="relative grid aspect-[4/3] place-items-center overflow-hidden border-b bg-white">
               <CatalogImage
                 src={imageUrl}
+                fit="contain"
                 sizes="(min-width: 1024px) 25vw, 50vw"
                 fallback={
                   <Store aria-hidden="true" className="size-9 text-[#78674e]" />

@@ -3,7 +3,9 @@ import {
   type CatalogCategory,
 } from '@/lib/shared-catalog';
 
-type Category = Pick<CatalogCategory, 'id' | 'parentId' | 'name' | 'slug'>;
+type Category = Pick<CatalogCategory, 'id' | 'parentId' | 'name' | 'slug'> & {
+  count?: number;
+};
 
 export function MarketplaceCategoryPicker({
   categories,
@@ -22,7 +24,10 @@ export function MarketplaceCategoryPicker({
       {[null, ...trail].map((parent, depth) => {
         const siblings = categories
           .filter(({ parentId }) => (parentId ?? null) === (parent?.id ?? null))
-          .sort((a, b) => a.name.localeCompare(b.name));
+          .sort(
+            (a, b) =>
+              (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name),
+          );
         if (!siblings.length) return null;
 
         return (
@@ -41,9 +46,9 @@ export function MarketplaceCategoryPicker({
               <option value="">
                 {parent ? `All in ${parent.name}` : 'All categories'}
               </option>
-              {siblings.map(({ slug, name }) => (
+              {siblings.map(({ slug, name, count }) => (
                 <option key={slug} value={slug}>
-                  {name}
+                  {count === undefined ? name : `${name} (${count})`}
                 </option>
               ))}
             </select>

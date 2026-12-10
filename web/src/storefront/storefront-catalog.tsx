@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
@@ -46,60 +45,6 @@ export async function getStoreCatalogCategories(storeSlug: string) {
   return body.data.items;
 }
 
-function StoreCategoryChips({
-  storeSlug,
-  categories,
-  selected,
-  query,
-  legacyPage,
-}: {
-  storeSlug: string;
-  categories: SharedCategory[];
-  selected?: SharedCategory;
-  query?: string;
-  legacyPage: boolean;
-}) {
-  if (!categories.length) return null;
-
-  const ordered = categories
-    .filter(({ parentId }) => parentId === null)
-    .flatMap((root) => [
-      root,
-      ...categories.filter(({ parentId }) => parentId === root.id),
-    ]);
-
-  return (
-    <nav
-      aria-label="Store categories"
-      className="flex min-w-0 gap-2 overflow-x-auto pb-1"
-    >
-      {[{ name: 'All products', slug: undefined }, ...ordered].map(
-        ({ name, slug }) => {
-          const current = !legacyPage && slug === selected?.slug;
-          return (
-            <Link
-              key={slug ?? ''}
-              href={storeCatalogHref(storeSlug, {
-                catalogCategory: slug,
-                q: query,
-              })}
-              scroll={false}
-              aria-current={current ? 'page' : undefined}
-              className={cn(
-                'flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2',
-                current &&
-                  'border-foreground bg-foreground text-background hover:bg-foreground',
-              )}
-            >
-              {name}
-            </Link>
-          );
-        },
-      )}
-    </nav>
-  );
-}
-
 export async function StorefrontCatalog({
   storeSlug,
   categories,
@@ -118,15 +63,7 @@ export async function StorefrontCatalog({
   children: ReactNode;
 }) {
   const profile = await getStorefront(storeSlug);
-  const nestedParents = new Set(
-    categories.filter(({ parentId }) => parentId !== null).map(({ id }) => id),
-  );
-  const useSidebar =
-    categories.length > 4 ||
-    categories.some(
-      ({ parentId }) => parentId !== null && nestedParents.has(parentId),
-    );
-  const categoryNav = { storeSlug, categories, selected, query, legacyPage };
+  const hasCategories = categories.length > 0;
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
@@ -152,8 +89,8 @@ export async function StorefrontCatalog({
           </div>
         </div>
       )}
-      <div className="mt-6 flex flex-col gap-3 md:flex-row-reverse md:items-start md:justify-between">
-        <div className="w-full md:max-w-sm md:shrink-0">
+      <div className="mt-6 flex md:justify-end">
+        <div className="w-full md:max-w-sm">
           <SearchForm
             query={query}
             storeSlug={storeSlug}
@@ -161,18 +98,25 @@ export async function StorefrontCatalog({
             catalogCategory={selected}
           />
         </div>
-        {!useSidebar && <StoreCategoryChips {...categoryNav} />}
       </div>
       <div
         className={cn(
           'mt-5',
-          useSidebar &&
+          hasCategories &&
             'grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6',
         )}
       >
-        {useSidebar && <StoreCategorySidebar {...categoryNav} />}
+        {hasCategories && (
+          <StoreCategorySidebar
+            storeSlug={storeSlug}
+            categories={categories}
+            selected={selected}
+            query={query}
+            legacyPage={legacyPage}
+          />
+        )}
         <div className="min-w-0">
-          {useSidebar && selected && (
+          {selected && (
             <h2 className="mb-4 text-xl font-semibold tracking-tight">
               {selected.name}
             </h2>

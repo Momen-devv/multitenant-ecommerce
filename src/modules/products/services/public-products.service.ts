@@ -182,9 +182,7 @@ export class PublicProductsService implements PublicProductListReader {
         ),
       deadline,
     );
-    const availability = new Map(
-      live.map((variant) => [variant.id, variant.available]),
-    );
+    const availability = new Map(live.map(({ id, ...stock }) => [id, stock]));
     if (
       live.length !== product.variants.length ||
       product.variants.some((variant) => !availability.has(variant.id))
@@ -200,7 +198,7 @@ export class PublicProductsService implements PublicProductListReader {
       storeId: activeStore.id,
       variants: product.variants.map((variant) => ({
         ...variant,
-        available: availability.get(variant.id)!,
+        ...availability.get(variant.id)!,
       })),
     };
   }

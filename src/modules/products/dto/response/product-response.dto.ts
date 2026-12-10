@@ -196,6 +196,16 @@ export class PublicProductVariantResponseDto {
   })
   available!: boolean;
 
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    maximum: 5,
+    nullable: true,
+    description:
+      'Purchasable quantity when tracked stock is between 1 and 5 units. Otherwise null.',
+  })
+  lowStockQuantity!: number | null;
+
   @ApiProperty({ type: () => [PublicProductVariantAssignmentResponseDto] })
   optionValues!: PublicProductVariantAssignmentResponseDto[];
 }

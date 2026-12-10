@@ -73,6 +73,7 @@ export function ProductDetail({
 
   const selectedVariant = findVariant(selection);
   const available = selectedVariant?.available ?? false;
+  const lowStockQuantity = selectedVariant?.lowStockQuantity;
   const compareAt = selectedVariant?.compareAtPrice;
 
   async function addToCart() {
@@ -137,15 +138,6 @@ export function ProductDetail({
                 )}
             </p>
           )}
-          <p className="text-sm font-medium text-muted-foreground">
-            {available
-              ? 'In stock'
-              : selectedVariant
-                ? 'Out of stock'
-                : variants.length
-                  ? 'This combination is unavailable'
-                  : 'Currently unavailable'}
-          </p>
         </div>
         {product.description && (
           <p className="mt-4 whitespace-pre-wrap text-muted-foreground">
@@ -233,7 +225,21 @@ export function ProductDetail({
             </button>
           </div>
         </fieldset>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <p
+          role="status"
+          className="mt-4 text-sm font-medium text-muted-foreground"
+        >
+          {available
+            ? lowStockQuantity != null
+              ? `Only ${lowStockQuantity} left`
+              : 'In stock'
+            : selectedVariant
+              ? 'Out of stock'
+              : variants.length
+                ? 'This combination is unavailable'
+                : 'Currently unavailable'}
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
           <Button
             type="button"
             size="lg"

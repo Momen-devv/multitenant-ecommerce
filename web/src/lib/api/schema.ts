@@ -4513,6 +4513,8 @@ export interface components {
             compareAtPrice: number | null;
             /** Format: uuid */
             id: string;
+            /** @description Purchasable quantity when tracked stock is between 1 and 5 units. Otherwise null. */
+            lowStockQuantity: number | null;
             optionValues: components["schemas"]["PublicProductVariantAssignmentResponseDto"][];
             /** @description Minor currency units */
             price: number;
@@ -4673,6 +4675,8 @@ export interface components {
             token: string;
         };
         SearchCategoryDto: {
+            /** @description Number of distinct matching products */
+            count: number;
             id: string;
             name: string;
             parentId: string | null;

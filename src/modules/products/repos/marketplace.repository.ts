@@ -6,6 +6,7 @@ import {
   eq,
   exists,
   inArray,
+  isNotNull,
   isNull,
   notExists,
   or,
@@ -26,7 +27,6 @@ import {
   productCategories,
 } from '@/infrastructure/database/schema/categories.schema';
 import {
-  productImages,
   productOptionValues,
   productVariantOptionValues,
   products,
@@ -42,18 +42,6 @@ export class MarketplaceRepository {
   ) {}
 
   async listStores(offset: number, limit: number, featured = false) {
-    const catalogImage = this.db
-      .select({ url: productImages.publicUrl })
-      .from(products)
-      .innerJoin(productImages, eq(productImages.productId, products.id))
-      .where(and(eq(products.storeId, store.id), this.publishedProduct()))
-      .orderBy(
-        desc(products.publishedAt),
-        desc(products.id),
-        asc(productImages.position),
-        asc(productImages.id),
-      )
-      .limit(1);
     const category = this.db
       .select({ name: categories.name })
       .from(categories)
@@ -85,17 +73,14 @@ export class MarketplaceRepository {
       .select({ id: products.id })
       .from(products)
       .where(and(eq(products.storeId, store.id), this.publishedProduct()));
-    const imageUrl = sql<
-      string | null
-    >`coalesce((${catalogImage}), ${store.logo})`;
     const order = [desc(exists(hasProducts))];
-    if (featured) order.push(desc(sql`${imageUrl} is not null`));
+    if (featured) order.push(desc(isNotNull(store.logo)));
 
     return this.db
       .select({
         slug: store.slug,
         name: store.name,
-        imageUrl,
+        imageUrl: store.logo,
         category: sql<
           string | null
         >`coalesce((${sharedCategory}), (${category}))`,
