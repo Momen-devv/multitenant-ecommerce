@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { storefrontWorkspaceLinks } from '@/lib/navigation';
-import { Separator } from './ui/separator';
 
 export function Footer() {
   return (
@@ -31,16 +30,6 @@ export function Footer() {
             </ul>
           </nav>
         </div>
-        <Separator className="my-8" />
-        <p className="text-xs text-muted-foreground">
-          Storefront template by{' '}
-          <a
-            href="https://epicdesignlabs.com"
-            className="underline hover:text-foreground"
-          >
-            Epic Design Labs
-          </a>
-        </p>
       </div>
     </footer>
   );
