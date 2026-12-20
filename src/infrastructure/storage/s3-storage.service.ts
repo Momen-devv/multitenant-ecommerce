@@ -11,7 +11,6 @@ import { StorageService } from '@/common/abstracts/storage.abstracts';
 import { LoggerService } from '../logger/logger.service';
 import storageConfig from '@/core/config/storage.config';
 import type { ConfigType } from '@nestjs/config';
-import { isProductionEnvironment } from '@/common/utils/environment.util';
 
 @Injectable()
 export class AwsS3StorageService
@@ -19,7 +18,6 @@ export class AwsS3StorageService
   implements OnModuleInit
 {
   private readonly bucketName: string;
-  private readonly isLocal: boolean;
 
   constructor(
     @Inject(S3_CLIENT) private readonly s3Client: S3Client,
@@ -29,7 +27,6 @@ export class AwsS3StorageService
   ) {
     super();
     this.bucketName = this.configuration.AWS_S3_BUCKET_NAME;
-    this.isLocal = !isProductionEnvironment();
   }
 
   async onModuleInit() {
@@ -63,10 +60,9 @@ export class AwsS3StorageService
   }
 
   private buildUrl(filePath: string): string {
-    if (this.isLocal) {
-      return `${this.configuration.AWS_ENDPOINT}/${this.bucketName}/${filePath}`;
-    }
-    return `https://${this.bucketName}.s3.${this.configuration.AWS_REGION}.amazonaws.com/${filePath}`;
+    const endpoint = this.configuration.AWS_ENDPOINT.replace(/\/+$/, '');
+    const objectPath = filePath.split('/').map(encodeURIComponent).join('/');
+    return `${endpoint}/${this.bucketName}/${objectPath}`;
   }
 
   private async checkAndCreateBucket() {

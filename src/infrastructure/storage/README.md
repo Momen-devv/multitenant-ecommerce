@@ -22,7 +22,7 @@ At startup, the service checks bucket access. It creates the bucket on a `NotFou
 
 Import `StorageModule` and inject `StorageService`. `uploadFile(file, destinationPath)` expects an in-memory Multer file and an object key. `deleteFile(filePath)` expects an object key, not the URL returned by upload.
 
-Non-production uploads return `<AWS_ENDPOINT>/<bucket>/<key>`. Production uploads return the AWS regional bucket URL. Uploading does not configure public access or issue a signed URL; object access must match the bucket's policy and serving setup.
+Uploads return `<AWS_ENDPOINT>/<bucket>/<key>` in every environment. Set `AWS_ENDPOINT` to an address clients can reach to load these URLs. Object access follows the bucket's policy and serving setup.
 
 ## Upload validation
 

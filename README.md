@@ -17,12 +17,15 @@
 
 ## Marketplace preview
 
-<p align="center">
-  <a href=".github/readme-assets/marketplace-home.png"><img src=".github/readme-assets/marketplace-home.png" alt="Marketplace home with new arrivals and featured stores" width="48%" /></a>
-  <a href=".github/readme-assets/marketplace-search.png"><img src=".github/readme-assets/marketplace-search-demo.gif" alt="Animated search for shoes, filtered to blue sneakers in stock and sorted by lowest price" width="48%" /></a>
-</p>
+### Marketplace home
 
-Select either preview to open its full-size screenshot.
+[![Marketplace home with new arrivals and featured stores](.github/readme-assets/marketplace-home.png)](.github/readme-assets/marketplace-home.png)
+
+### Search and filters
+
+[![Search for shoes, filter to blue sneakers in stock, and sort by lowest price](.github/readme-assets/marketplace-search-demo.gif)](.github/readme-assets/marketplace-search-demo.gif)
+
+[View the full-resolution search screenshot](.github/readme-assets/marketplace-search.png)
 
 ## Features
 
